@@ -19,13 +19,28 @@ const Header = ({ variant = "hero", triggerRef }) => {
       let split;
       let handleMouseEnter;
       let handleMouseLeave;
+      let onPreloaderComplete;
+      let fallbackCall;
+      let heroMm;
+      const logoEl = logoRef.current;
 
-      const initHoverEffect = () => {
-        if (!logoRef.current) return;
-        split = new SplitText(logoRef.current, { type: "chars" });
-        gsap.set(logoRef.current, { perspective: 400 });
+      const initHoverEffect = (lazy = false) => {
+        if (!logoEl) return;
+
+        const ensureSplit = () => {
+          if (!split) {
+            split = new SplitText(logoEl, { type: "chars" });
+            gsap.set(logoEl, { perspective: 400 });
+          }
+        };
+
+        if (!lazy) {
+          ensureSplit();
+        }
 
         handleMouseEnter = () => {
+          ensureSplit();
+          if (!split) return;
           gsap.to(split.chars, {
             rotationX: 360,
             duration: 1.0,
@@ -36,6 +51,7 @@ const Header = ({ variant = "hero", triggerRef }) => {
         };
 
         handleMouseLeave = () => {
+          if (!split) return;
           gsap.to(split.chars, {
             rotationX: 0,
             duration: 0.8,
@@ -45,8 +61,8 @@ const Header = ({ variant = "hero", triggerRef }) => {
           });
         };
 
-        logoRef.current.addEventListener("mouseenter", handleMouseEnter);
-        logoRef.current.addEventListener("mouseleave", handleMouseLeave);
+        logoEl.addEventListener("mouseenter", handleMouseEnter);
+        logoEl.addEventListener("mouseleave", handleMouseLeave);
       };
 
       if (variant === "hero") {
@@ -64,17 +80,30 @@ const Header = ({ variant = "hero", triggerRef }) => {
           });
         };
 
-        const mm = gsap.matchMedia();
+        heroMm = gsap.matchMedia();
 
-        mm.add("(min-width: 992px)", () => {
-          gsap.set(headerRef.current, {
-            opacity: 1,
-            delay: PRELOADER_TIMING.headerDesktopDelay,
-            onComplete: setupScrollTrigger,
+        heroMm.add("(min-width: 992px)", () => {
+          let revealed = false;
+          const revealDesktopHeader = () => {
+            if (revealed || !headerRef.current) return;
+            revealed = true;
+            gsap.set(headerRef.current, {
+              opacity: 1,
+              onComplete: setupScrollTrigger,
+            });
+          };
+
+          onPreloaderComplete = revealDesktopHeader;
+          window.addEventListener("preloader:complete", onPreloaderComplete, {
+            once: true,
           });
+          fallbackCall = gsap.delayedCall(
+            PRELOADER_TIMING.headerDesktopDelay + 0.25,
+            revealDesktopHeader,
+          );
         });
 
-        mm.add("(max-width: 991px)", () => {
+        heroMm.add("(max-width: 991px)", () => {
           gsap.fromTo(
             headerRef.current,
             { opacity: 0 },
@@ -88,8 +117,8 @@ const Header = ({ variant = "hero", triggerRef }) => {
           );
         });
 
-        // Delay SplitText until after the preloader finishes to prevent bounding box shifts
-        gsap.delayedCall(PRELOADER_TIMING.headerHoverDelay, initHoverEffect);
+        // Lazy-split on first hover so #header-logo's layout never shifts after preloader handoff
+        initHoverEffect(true);
       } else if (variant === "about") {
         const mm = gsap.matchMedia();
 
@@ -155,11 +184,15 @@ const Header = ({ variant = "hero", triggerRef }) => {
       }
 
       return () => {
-        if (handleMouseEnter && logoRef.current) {
-          logoRef.current.removeEventListener("mouseenter", handleMouseEnter);
-          logoRef.current.removeEventListener("mouseleave", handleMouseLeave);
+        if (onPreloaderComplete) {
+          window.removeEventListener("preloader:complete", onPreloaderComplete);
         }
-        gsap.killTweensOf(initHoverEffect);
+        if (fallbackCall) fallbackCall.kill();
+        if (heroMm) heroMm.revert();
+        if (handleMouseEnter && logoEl) {
+          logoEl.removeEventListener("mouseenter", handleMouseEnter);
+          logoEl.removeEventListener("mouseleave", handleMouseLeave);
+        }
         if (split) split.revert();
       };
     },

@@ -2,12 +2,10 @@
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { Flip } from "gsap/Flip";
+import { SplitText } from "gsap/SplitText";
 import { useGSAP } from "@gsap/react";
 
-gsap.registerPlugin(Flip);
-
-const CODE_CHARS = ["c", "o", "d", "e"];
-const GORRILLA_CHARS = ["g", "o", "r", "r", "i", "l", "l", "a"];
+gsap.registerPlugin(Flip, SplitText);
 
 export const PRELOADER_TIMING = {
   outroStart: 4.85,
@@ -75,34 +73,61 @@ function addParabolicBounces(tl, target, bounces, startLabel) {
 const Preloader = ({ onComplete }) => {
   const container = useRef(null);
   const textRef = useRef(null);
+  const exactTextRef = useRef(null);
+  const animatedLayerRef = useRef(null);
   const codeGroupRef = useRef(null);
   const gorrillaGroupRef = useRef(null);
   const dotSlotRef = useRef(null);
+  const dotBaselineProbeRef = useRef(null);
   const dotRef = useRef(null);
-  const codeLetterRefs = useRef([]);
-  const gorrillaLetterRefs = useRef([]);
   const [isMounted, setIsMounted] = useState(true);
 
   useGSAP(
     () => {
       const dotEl = dotRef.current;
       const dotSlotEl = dotSlotRef.current;
+      const dotBaselineProbeEl = dotBaselineProbeRef.current;
+      const exactTextEl = exactTextRef.current;
+      const animatedLayerEl = animatedLayerRef.current;
       const codeGroupEl = codeGroupRef.current;
       const gorrillaGroupEl = gorrillaGroupRef.current;
-      const allLetters = [
-        ...codeLetterRefs.current,
-        ...gorrillaLetterRefs.current,
-      ].filter(Boolean);
 
       if (
         !dotEl ||
         !dotSlotEl ||
+        !dotBaselineProbeEl ||
+        !exactTextEl ||
+        !animatedLayerEl ||
         !codeGroupEl ||
-        !gorrillaGroupEl ||
-        allLetters.length === 0
+        !gorrillaGroupEl
       ) {
         return;
       }
+
+      // Split 'code' and 'gorrilla' via SplitText to preserve exact Satoshi glyph metrics
+      // Note: SplitText skips display:inline-block when tag:"span" unless charsClass sets it
+      const codeSplit = new SplitText(codeGroupEl, {
+        type: "chars",
+        tag: "span",
+        charsClass: "inline-block relative",
+      });
+      const gorrillaSplit = new SplitText(gorrillaGroupEl, {
+        type: "chars",
+        tag: "span",
+        charsClass: "inline-block relative",
+      });
+      const allLetters = [...codeSplit.chars, ...gorrillaSplit.chars];
+
+      if (allLetters.length === 0) {
+        codeSplit.revert();
+        gorrillaSplit.revert();
+        return;
+      }
+
+      // Align dot's bottom edge precisely to the alphabetic baseline inside dotSlotEl
+      const baselineY = dotBaselineProbeEl.offsetTop;
+      const dotHeight = dotEl.offsetHeight;
+      dotEl.style.top = `${baselineY - dotHeight}px`;
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -120,7 +145,12 @@ const Preloader = ({ onComplete }) => {
       const entryPeak = Math.min(vh * 0.3, 260);
       const bounceScale = Math.min(1.15, Math.max(0.65, vh / 820));
 
+      // Approximate ratio of Satoshi's period glyph to the larger 0.24em preloader dot
+      const targetDotScale = 0.72;
+
       // Initial state: words invisible & pushed together (no space between 'code' and 'gorrilla')
+      gsap.set(exactTextEl, { opacity: 0 });
+      gsap.set(animatedLayerEl, { opacity: 1 });
       gsap.set(codeGroupEl, { x: slotHalfWidth });
       gsap.set(gorrillaGroupEl, { x: -slotHalfWidth });
       gsap.set(dotEl, {
@@ -147,6 +177,7 @@ const Preloader = ({ onComplete }) => {
 
       const tl = gsap.timeline({
         onComplete: () => {
+          window.dispatchEvent(new CustomEvent("preloader:complete"));
           setIsMounted(false);
           onComplete?.();
         },
@@ -393,6 +424,37 @@ const Preloader = ({ onComplete }) => {
         const headerLogo = document.querySelector("#header-logo");
 
         if (headerLogo && !isWorkReturn) {
+          // Morph dot size & cross-fade smoothly into exact 'code.gorrilla' text mid-flight
+          // so Flip.fit lands pixel-identically on #header-logo with zero snap
+          tl.to(
+            dotEl,
+            {
+              scaleX: targetDotScale,
+              scaleY: targetDotScale,
+              duration: 0.4,
+              ease: "power2.inOut",
+            },
+            "outro+=0.1",
+          )
+            .to(
+              exactTextEl,
+              {
+                opacity: 1,
+                duration: 0.25,
+                ease: "power1.inOut",
+              },
+              "outro+=0.25",
+            )
+            .to(
+              animatedLayerEl,
+              {
+                opacity: 0,
+                duration: 0.25,
+                ease: "power1.inOut",
+              },
+              "outro+=0.4",
+            );
+
           // Desktop Fresh Landing: Text physically fits itself over header logo using Flip
           tl.add(
             Flip.fit(textRef.current, headerLogo, {
@@ -432,7 +494,11 @@ const Preloader = ({ onComplete }) => {
         );
       });
 
-      return () => mm.revert();
+      return () => {
+        mm.revert();
+        codeSplit.revert();
+        gorrillaSplit.revert();
+      };
     },
     { scope: container },
   );
@@ -449,44 +515,43 @@ const Preloader = ({ onComplete }) => {
         className="relative text-[12vw] sm:text-[10vw] md:text-[8rem] font-main font-black tracking-tighter lowercase leading-none whitespace-nowrap w-max max-w-none text-white select-none"
         style={{ fontKerning: "none" }}
       >
-        <span ref={codeGroupRef} className="inline-block">
-          {CODE_CHARS.map((char, idx) => (
-            <span
-              key={`code-${idx}`}
-              ref={(el) => {
-                codeLetterRefs.current[idx] = el;
-              }}
-              className="inline-block"
-            >
-              {char}
-            </span>
-          ))}
-        </span>
-
-        {/* Empty inline-block aligns bottom edge precisely with alphabetic baseline */}
+        {/* Exact un-split reference ensures textRef matches #header-logo's exact aspect ratio */}
         <span
-          ref={dotSlotRef}
+          ref={exactTextRef}
           aria-hidden="true"
-          className="relative inline-block align-baseline w-[0.32em] h-[0.24em]"
+          className="inline-block opacity-0 pointer-events-none"
         >
-          <span
-            ref={dotRef}
-            className="block absolute bottom-0 left-0 right-0 mx-auto w-[0.24em] h-[0.24em] rounded-full bg-white"
-          />
+          code.gorrilla
         </span>
 
-        <span ref={gorrillaGroupRef} className="inline-block">
-          {GORRILLA_CHARS.map((char, idx) => (
+        {/* Animated layer overlaid on the exact same baseline */}
+        <span
+          ref={animatedLayerRef}
+          className="absolute inset-0 inline-block whitespace-nowrap"
+        >
+          <span ref={codeGroupRef} className="inline-block">
+            code
+          </span>
+
+          <span
+            ref={dotSlotRef}
+            aria-hidden="true"
+            className="relative inline-block"
+          >
+            <span className="opacity-0 select-none">.</span>
             <span
-              key={`gorrilla-${idx}`}
-              ref={(el) => {
-                gorrillaLetterRefs.current[idx] = el;
-              }}
-              className="inline-block"
-            >
-              {char}
-            </span>
-          ))}
+              ref={dotBaselineProbeRef}
+              className="inline-block w-0 h-0 align-baseline"
+            />
+            <span
+              ref={dotRef}
+              className="block absolute left-0 right-0 mx-auto w-[0.24em] h-[0.24em] rounded-full bg-white"
+            />
+          </span>
+
+          <span ref={gorrillaGroupRef} className="inline-block">
+            gorrilla
+          </span>
         </span>
       </div>
     </div>
