@@ -6,71 +6,18 @@ import { useGSAP } from "@gsap/react";
 
 import Toolkit from "@/components/ui/Toolkit";
 import SocialLinks from "@/components/ui/SocialLinks";
-import { ScrambleHoverEffect } from "./ScrambleHoverEffect";
+import { ParticleBust } from "@/components/anim/ParticleBust";
 
 gsap.registerPlugin(ScrollTrigger);
 
-const SCRAMBLE_CHARS = "!<>-_\\/[]{}—=+*^?#_0101";
+const CAPTION_LINES = [
+  "a decade of design instinct.",
+  "engineered to feel right.",
+  "crafting systems across the stack.",
+  "obsessing over the experience in between.",
+];
 
-// High performance deterministic scramble text helper (mutates spans in-place to preserve collision classes)
-const scrambleText = (el, targetText, duration = 650) => {
-  if (!el || !targetText) return;
-  if (el._scrambleTimer) clearInterval(el._scrambleTimer);
-
-  const charSpans = el.querySelectorAll(".caption-char");
-  const length = targetText.length;
-  const startTime = Date.now();
-
-  el._scrambleTimer = setInterval(() => {
-    const elapsed = Date.now() - startTime;
-    const progress = Math.min(1, elapsed / duration);
-    const revealedCount = Math.floor(progress * length);
-
-    if (charSpans.length === length) {
-      for (let i = 0; i < length; i++) {
-        const char = targetText[i];
-        if (char === " ") {
-          charSpans[i].textContent = "\u00A0";
-        } else if (char === "." || char === "\n") {
-          charSpans[i].textContent = char;
-        } else if (i < revealedCount) {
-          charSpans[i].textContent = char;
-        } else {
-          charSpans[i].textContent =
-            SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
-        }
-      }
-    } else {
-      let output = "";
-      for (let i = 0; i < length; i++) {
-        const char = targetText[i];
-        if (char === " " || char === "." || char === "\n") {
-          output += char;
-        } else if (i < revealedCount) {
-          output += char;
-        } else {
-          output +=
-            SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)];
-        }
-      }
-      el.textContent = output;
-    }
-
-    if (progress >= 1) {
-      clearInterval(el._scrambleTimer);
-      el._scrambleTimer = null;
-      if (charSpans.length === length) {
-        for (let i = 0; i < length; i++) {
-          charSpans[i].textContent = targetText[i] === " " ? "\u00A0" : targetText[i];
-        }
-      } else {
-        el.textContent = targetText;
-      }
-    }
-  }, 22);
-};
-
-// Helper to render caption line split into words and characters with 1:1 character index tracking
+// Render caption line split into words and characters for gradient sweep & SplitText-style hover
 const renderCaptionChars = (text) => {
   const words = text.split(" ");
   return words.map((word, wIdx) => (
@@ -93,28 +40,53 @@ const renderCaptionChars = (text) => {
 
 export const TextGradientFill = () => {
   const containerRef = useRef(null);
-
-  // 4 Display caption line refs for scramble effects
-  const captionLine1Ref = useRef(null);
-  const captionLine2Ref = useRef(null);
-  const captionLine3Ref = useRef(null);
-  const captionLine4Ref = useRef(null);
-
-  // Profile card, button anchor & button refs
-  const profileCardRef = useRef(null);
-  const myStoryBtnAnchorRef = useRef(null);
+  const captionLineRefs = useRef([]);
   const myStoryBtnRef = useRef(null);
+  const mobileStoryBtnRef = useRef(null);
 
-  // Hidden 500x300 Card & Backdrop refs
+  // Hidden Detail Card & Backdrop refs
   const storyBackdropRef = useRef(null);
   const storyCardRef = useRef(null);
 
   const [isStoryOpen, setIsStoryOpen] = useState(false);
 
-  // Helper: restrict hover scramble exclusively to desktop (>= 992px)
-  const handleCaptionHover = (el, targetText) => {
-    if (typeof window !== "undefined" && window.innerWidth < 992) return;
-    scrambleText(el, targetText, 600);
+  // Split-character hover animation on desktop (>= 992px)
+  const handleCaptionEnter = (el) => {
+    if (!el || typeof window === "undefined" || window.innerWidth < 992) return;
+    const chars = el.querySelectorAll(".caption-char");
+    if (!chars.length) return;
+
+    gsap.set(el, { perspective: 500 });
+    gsap.to(chars, {
+      rotationX: 360,
+      duration: 0.75,
+      stagger: 0.02,
+      ease: "back.out(1.7)",
+      overwrite: "auto",
+    });
+    gsap.to(chars, {
+      keyframes: [
+        { y: -6, duration: 0.18, ease: "power2.out" },
+        { y: 0, duration: 0.35, ease: "bounce.out" },
+      ],
+      stagger: 0.02,
+      overwrite: "auto",
+    });
+  };
+
+  const handleCaptionLeave = (el) => {
+    if (!el || typeof window === "undefined" || window.innerWidth < 992) return;
+    const chars = el.querySelectorAll(".caption-char");
+    if (!chars.length) return;
+
+    gsap.to(chars, {
+      rotationX: 0,
+      y: 0,
+      duration: 0.55,
+      stagger: 0.015,
+      ease: "power3.out",
+      overwrite: "auto",
+    });
   };
 
   // ── Scroll Entrance & Sticky Gradient Fill Timelines (Desktop Only >= 992px) ──
@@ -123,38 +95,34 @@ export const TextGradientFill = () => {
       const aboutCard = containerRef.current?.closest(".sticky-card");
       if (!aboutCard) return;
 
-      const lines = [
-        captionLine1Ref.current,
-        captionLine2Ref.current,
-        captionLine3Ref.current,
-        captionLine4Ref.current,
-      ].filter(Boolean);
-
+      const lines = captionLineRefs.current.filter(Boolean);
       const mm = gsap.matchMedia();
 
-      // Desktop / screens >= 992px: card pinning, bottom entrance, and sticky gradient fill
-      mm.add("(min-width: 992px)", () => {
-        // Initial state for desktop: measure row & char offsets, set #333 text (--sweep: 0)
+      const measureLineOffsets = () => {
         lines.forEach((line) => {
           const lineRect = line.getBoundingClientRect();
-          line.style.setProperty("--row-w", `${lineRect.width}px`);
-          line.style.setProperty("--sweep", "0");
+          line.style.setProperty("--row-w", `${Math.max(1, lineRect.width)}px`);
           const charSpans = line.querySelectorAll(".caption-char");
           charSpans.forEach((span) => {
             const sRect = span.getBoundingClientRect();
-            const charX = sRect.left - lineRect.left;
-            span.style.setProperty("--char-x", `${charX}px`);
+            span.style.setProperty("--char-x", `${sRect.left - lineRect.left}px`);
           });
         });
+      };
 
-        // 1. Entrance: as user scrolls into About section, rows appear from bottom staggered in #333
+      // Desktop >= 992px: entrance, sticky gradient fill, and hover character layout measurement
+      mm.add("(min-width: 992px)", () => {
+        lines.forEach((line) => line.style.setProperty("--sweep", "0"));
+        measureLineOffsets();
+
+        // 1. Entrance: rows appear from bottom staggered in #333
         gsap.fromTo(
           lines,
-          { y: 80, opacity: 0 },
+          { y: 60, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            stagger: 0.15,
+            stagger: 0.14,
             ease: "power2.out",
             scrollTrigger: {
               trigger: aboutCard,
@@ -162,11 +130,10 @@ export const TextGradientFill = () => {
               end: "top top",
               scrub: 1,
             },
-          }
+          },
         );
 
-        // 2. Gradient Fill: while About section remains sticky at top: 0,
-        // each row fills with smooth gradient from #333 to yellow as user scrolls past
+        // 2. Gradient Fill: while About remains sticky at top: 0, sweep #333 -> yellow
         const fillTl = gsap.timeline({
           scrollTrigger: {
             trigger: aboutCard,
@@ -192,12 +159,21 @@ export const TextGradientFill = () => {
                 line.style.setProperty("--sweep", sweepProgress[key]);
               },
             },
-            "+=0.15"
+            "+=0.15",
           );
         });
+
+        window.addEventListener("resize", measureLineOffsets);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(measureLineOffsets);
+        }
+
+        return () => {
+          window.removeEventListener("resize", measureLineOffsets);
+        };
       });
 
-      // Mobile / tablets < 992px: NO text animation! Sits naturally centered in solid yellow
+      // Mobile / tablets < 992px: solid yellow text with no scroll sweep
       mm.add("(max-width: 991px)", () => {
         lines.forEach((line) => {
           line.style.removeProperty("--sweep");
@@ -206,7 +182,7 @@ export const TextGradientFill = () => {
         gsap.set(lines, { clearProps: "all" });
       });
 
-      // Initial setup for hidden 500x300 detail card & backdrop
+      // Initial setup for hidden detail card & backdrop
       if (storyCardRef.current) {
         gsap.set(storyCardRef.current, {
           y: 150,
@@ -225,235 +201,31 @@ export const TextGradientFill = () => {
 
       return () => mm.revert();
     },
-    { scope: containerRef }
+    { scope: containerRef },
   );
 
-  // ── GSAP Magnetic Repel for Profile Card + Character Overlap Collision Engine ──
+  // ── Tactile Magnetic Micro-Pull for Desktop 'My Story' Button ─────────────
   useEffect(() => {
-    const container = containerRef.current;
-    const card = profileCardRef.current;
-    const anchor = myStoryBtnAnchorRef.current;
     const btn = myStoryBtnRef.current;
-    if (!container || !card || !btn) return;
+    if (!btn) return;
 
-    // Set initial stylish tilts on profile card and 'My Story' button
-    gsap.set(card, { rotation: -2.5 });
-    gsap.set(btn, { rotation: 3.5 });
-
-    // quickTo for Card (prominent repelling magnetic motion)
-    const cardXTo = gsap.quickTo(card, "x", { duration: 0.8, ease: "power3.out" });
-    const cardYTo = gsap.quickTo(card, "y", { duration: 0.8, ease: "power3.out" });
-
-    // Ensure button anchor stays completely stationary in resting position
-    if (anchor) {
-      gsap.set(anchor, { clearProps: "all" });
-    }
-
-    // quickTo for Button (subtle tactile magnetic micro-pull, not repelled)
     const btnXTo = gsap.quickTo(btn, "x", { duration: 0.35, ease: "power2.out" });
     const btnYTo = gsap.quickTo(btn, "y", { duration: 0.35, ease: "power2.out" });
 
-    // ── Character Overlap Collision Engine ──────────────────────────────────
-    let cachedChars = [];
-    let lastCardLeft = null;
-    let lastCardTop = null;
-
-    const measureChars = () => {
-      if (typeof window === "undefined") return;
-      if (window.innerWidth < 992) {
-        const activeNodes = container.querySelectorAll(".caption-char.is-overlapping");
-        activeNodes.forEach((n) => n.classList.remove("is-overlapping"));
-        cachedChars = [];
-        return;
-      }
-
-      const lines = [
-        captionLine1Ref.current,
-        captionLine2Ref.current,
-        captionLine3Ref.current,
-        captionLine4Ref.current,
-      ].filter(Boolean);
-
-      lines.forEach((line) => {
-        const lineRect = line.getBoundingClientRect();
-        line.style.setProperty("--row-w", `${lineRect.width}px`);
-        const charSpans = line.querySelectorAll(".caption-char");
-        charSpans.forEach((span) => {
-          const sRect = span.getBoundingClientRect();
-          const charX = sRect.left - lineRect.left;
-          span.style.setProperty("--char-x", `${charX}px`);
-        });
-      });
-
-      const nodes = container.querySelectorAll(".caption-char");
-      cachedChars = Array.from(nodes).map((node) => {
-        const r = node.getBoundingClientRect();
-        return {
-          node,
-          rect: {
-            left: r.left,
-            right: r.right,
-            top: r.top,
-            bottom: r.bottom,
-          },
-          isOverlapping: node.classList.contains("is-overlapping"),
-        };
-      });
-      lastCardLeft = null;
-      lastCardTop = null;
-      checkCollision();
-    };
-
-    const checkCollision = () => {
-      if (isStoryOpen || window.innerWidth < 992 || cachedChars.length === 0) return;
-      const cardRect = card.getBoundingClientRect();
-
-      // Skip tick if card hasn't moved noticeably
-      if (
-        lastCardLeft !== null &&
-        Math.abs(cardRect.left - lastCardLeft) < 0.25 &&
-        Math.abs(cardRect.top - lastCardTop) < 0.25
-      ) {
-        return;
-      }
-      lastCardLeft = cardRect.left;
-      lastCardTop = cardRect.top;
-
-      const margin = 5; // ~5px closing range threshold requested
-      const left = cardRect.left - margin;
-      const right = cardRect.right + margin;
-      const top = cardRect.top - margin;
-      const bottom = cardRect.bottom + margin;
-      const r = 24 + margin; // card rounded-3xl corner radius (24px) + margin
-
-      for (let i = 0; i < cachedChars.length; i++) {
-        const item = cachedChars[i];
-        const c = item.rect;
-
-        // AABB intersection check with 5px closing range
-        let overlaps =
-          c.right >= left &&
-          c.left <= right &&
-          c.bottom >= top &&
-          c.top <= bottom;
-
-        // Rounded corner quadrant exclusion
-        if (overlaps) {
-          const cx = (c.left + c.right) / 2;
-          const cy = (c.top + c.bottom) / 2;
-          if (cx < left + r && cy < top + r) {
-            overlaps = Math.hypot(cx - (left + r), cy - (top + r)) <= r;
-          } else if (cx > right - r && cy < top + r) {
-            overlaps = Math.hypot(cx - (right - r), cy - (top + r)) <= r;
-          } else if (cx < left + r && cy > bottom - r) {
-            overlaps = Math.hypot(cx - (left + r), cy - (bottom - r)) <= r;
-          } else if (cx > right - r && cy > bottom - r) {
-            overlaps = Math.hypot(cx - (right - r), cy - (bottom - r)) <= r;
-          }
-        }
-
-        if (overlaps !== item.isOverlapping) {
-          item.isOverlapping = overlaps;
-          if (overlaps) {
-            item.node.classList.add("is-overlapping");
-          } else {
-            item.node.classList.remove("is-overlapping");
-          }
-        }
-      }
-    };
-
-    // Initial measurement after layout and font load
-    const rafId = requestAnimationFrame(() => {
-      measureChars();
-    });
-    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(measureChars);
-    }
-
-    window.addEventListener("resize", measureChars);
-    window.addEventListener("scroll", measureChars, { passive: true });
-    gsap.ticker.add(checkCollision);
-
     const handleMouseMove = (e) => {
       if (isStoryOpen || window.innerWidth < 992) return;
-      if (
-        e.clientX < -80 ||
-        e.clientX > window.innerWidth + 80 ||
-        e.clientY < -80 ||
-        e.clientY > window.innerHeight + 80
-      ) {
-        cardXTo(0);
-        cardYTo(0);
-        btnXTo(0);
-        btnYTo(0);
-        return;
-      }
+      const rect = btn.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = e.clientX - cx;
+      const dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
 
-      // ── 1. Profile Card Repelling Magnetic Effect ──────────────────────────
-      // Calculate cursor position relative to the exact resting center of the card
-      const cardBaseRect = card.getBoundingClientRect();
-      const currentCardX = gsap.getProperty(card, "x") || 0;
-      const currentCardY = gsap.getProperty(card, "y") || 0;
-      const cardRestingCenterX = cardBaseRect.left + cardBaseRect.width / 2 - currentCardX;
-      const cardRestingCenterY = cardBaseRect.top + cardBaseRect.height / 2 - currentCardY;
-
-      const diffX = cardRestingCenterX - e.clientX;
-      const diffY = cardRestingCenterY - e.clientY;
-      const distToCenter = Math.hypot(diffX, diffY);
-
-      const maxCardDist = 950;
-      if (distToCenter < maxCardDist) {
-        const proximity = (maxCardDist - distToCenter) / maxCardDist;
-        const repelPower = Math.pow(proximity, 0.75);
-
-        // Directional unit vector pointing away from mouse
-        const safeDist = Math.max(1, distToCenter);
-        const dirX = diffX / safeDist;
-        const dirY = diffY / safeDist;
-
-        // Expanded push to completely clear lines 3 & 4 (upward up to -340px, horizontal up to ±320px)
-        const basePushX = 330 * repelPower;
-        const basePushY = 320 * repelPower;
-
-        const targetCardX = Math.max(-320, Math.min(320, dirX * basePushX * 1.15 + diffX * 0.22));
-
-        let targetCardY;
-        if (diffY < 0) {
-          // Cursor is below card center (e.g. over 'system across' or 'over the experience')
-          // Strong upward propulsion (up to -340px) clears the card completely above lines 3 & 4
-          targetCardY = Math.max(-340, Math.min(0, dirY * basePushY * 1.35 + diffY * 0.35 - 40 * repelPower));
-        } else {
-          // Cursor is above card center -> pushes DOWN (up to +250px) to clear lines 1 & 2
-          targetCardY = Math.min(250, Math.max(0, dirY * basePushY * 1.08 + diffY * 0.25));
-        }
-
-        cardXTo(targetCardX);
-        cardYTo(targetCardY);
-      } else {
-        cardXTo(0);
-        cardYTo(0);
-      }
-
-      // ── 2. Tactile Magnetic Attraction for 'My Story' Button (Clickable CTA) ─
-      // The button DOES NOT repel with the card. It remains stationary in its resting
-      // spot, with a subtle tactile micro-pull (max ±12px) TOWARDS the mouse when close,
-      // making it effortless and intuitive for the end-user to click.
-      const btnRect = btn.getBoundingClientRect();
-      const btnCenterX = btnRect.left + btnRect.width / 2;
-      const btnCenterY = btnRect.top + btnRect.height / 2;
-      const btnDiffX = e.clientX - btnCenterX;
-      const btnDiffY = e.clientY - btnCenterY;
-      const distToBtn = Math.hypot(btnDiffX, btnDiffY);
-
-      const maxBtnDist = 130;
-      if (distToBtn < maxBtnDist) {
-        const btnPull = Math.pow((maxBtnDist - distToBtn) / maxBtnDist, 1.15);
-        // Gentle micro-pull towards cursor (making clicking easy and satisfying)
-        const targetBtnX = Math.max(-12, Math.min(12, btnDiffX * 0.22 * btnPull));
-        const targetBtnY = Math.max(-10, Math.min(10, btnDiffY * 0.22 * btnPull));
-        btnXTo(targetBtnX);
-        btnYTo(targetBtnY);
+      const maxDist = 130;
+      if (dist < maxDist) {
+        const pull = Math.pow((maxDist - dist) / maxDist, 1.15);
+        btnXTo(Math.max(-12, Math.min(12, dx * 0.22 * pull)));
+        btnYTo(Math.max(-10, Math.min(10, dy * 0.22 * pull)));
       } else {
         btnXTo(0);
         btnYTo(0);
@@ -461,26 +233,19 @@ export const TextGradientFill = () => {
     };
 
     const handleMouseLeave = () => {
-      cardXTo(0);
-      cardYTo(0);
       btnXTo(0);
       btnYTo(0);
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    container.addEventListener("mouseleave", handleMouseLeave);
-
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    document.addEventListener("mouseleave", handleMouseLeave);
     return () => {
-      cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", handleMouseMove);
-      container.removeEventListener("mouseleave", handleMouseLeave);
-      window.removeEventListener("resize", measureChars);
-      window.removeEventListener("scroll", measureChars);
-      gsap.ticker.remove(checkCollision);
+      document.removeEventListener("mouseleave", handleMouseLeave);
     };
   }, [isStoryOpen]);
 
-  // ── Jump Animation on click 'My Story' (matches bottom sticky dock jump) ──────
+  // ── Jump Animation on click 'My Story' ────────────────────────────────────
   const openStory = useCallback(() => {
     setIsStoryOpen(true);
     const card = storyCardRef.current;
@@ -516,7 +281,7 @@ export const TextGradientFill = () => {
         duration: 1.2,
         ease: "elastic.out(1, 0.4)",
         overwrite: "auto",
-      }
+      },
     );
   }, []);
 
@@ -564,141 +329,84 @@ export const TextGradientFill = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full min-h-[86vh] flex flex-col justify-between select-none"
+      className="relative w-full flex-1 min-h-[86vh] flex flex-col justify-between select-none"
     >
-      {/* ── State 1: Primary About Section Canvas ────────────────────────────── */}
-      <div className="relative w-full flex-1 flex flex-col justify-between py-3 sm:py-5 xl:py-6">
-        
-        {/* ── Layer 1 (Desktop Only, z-0): 600x550 Borderless Profile Card Behind Caption Text ── */}
-        <div className="hidden min-[992px]:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-0 pointer-events-none items-center justify-center">
-          <div
-            id="my-story-profile-card"
-            ref={profileCardRef}
-            onClick={openStory}
-            className="relative w-[min(600px,92vw)] h-[min(550px,65vh)] rounded-3xl overflow-hidden shadow-[0_30px_70px_rgba(0,0,0,0.85)] cursor-pointer shrink-0 bg-brand-dark group pointer-events-auto will-change-transform rotate-[-2.5deg]"
-            title="Click to view My Story"
-          >
-            <ScrambleHoverEffect className="w-full h-full" />
+      {/* ── Primary About Section Canvas ────────────────────────────────────── */}
+      <div className="relative w-full flex-1 flex flex-col justify-between py-4 sm:py-6 xl:py-8">
+        {/* ── Center Stage (Desktop Only >= 992px): Interactive 3D Particle Bust + My Story CTA ── */}
+        <div className="hidden min-[992px]:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-0 flex-col items-center justify-center pointer-events-none">
+          <ParticleBust />
+          <div className="mt-2 pointer-events-auto">
+            <button
+              id="my-story-btn"
+              ref={myStoryBtnRef}
+              onClick={openStory}
+              className="group rounded-full px-7 py-3.5 bg-brand-orange text-white font-main font-bold text-xs sm:text-sm tracking-widest uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center gap-2.5 shrink-0 select-none whitespace-nowrap will-change-transform"
+            >
+              <span>My story</span>
+              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/20 flex items-center justify-center text-xs group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
+                ↗
+              </span>
+            </button>
           </div>
         </div>
 
-        {/* ── Layer 2 (Middle, z-10): Caption Text in FRONT of Profile Card ── */}
-        <div className="relative z-10 w-full text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start pointer-events-none">
-          <span className="block text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-brand-orange mb-2 min-[992px]:mb-6 pointer-events-auto mx-auto min-[992px]:mx-0">
+        {/* ── Left Column (Desktop) / Top Section (Mobile): Split Text Block ── */}
+        <div className="relative z-10 w-full min-[992px]:w-[32%] xl:w-[33%] min-[992px]:max-w-[450px] min-[992px]:my-auto text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start pointer-events-none">
+          <span className="block text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-brand-orange mb-3 min-[992px]:mb-5 pointer-events-auto">
             About
           </span>
 
-          {/* 4 Caption Text Rows — Compact on mobile (< 992px), Large Full-Stage on desktop (>= 992px) */}
-          <h2 className="font-main font-black lowercase text-[clamp(1.1rem,3.4vw,1.65rem)] sm:text-[clamp(1.3rem,3.6vw,1.85rem)] min-[992px]:text-[clamp(2.35rem,5.4vw,6rem)] xl:min-[992px]:text-[clamp(3.1rem,6.2vw,7.4rem)] leading-[1.2] sm:leading-[1.22] min-[992px]:leading-[1.08] sm:min-[992px]:leading-[1.12] tracking-tight select-none max-w-full space-y-1 sm:space-y-1.5 min-[992px]:space-y-3 sm:min-[992px]:space-y-4 xl:min-[992px]:space-y-5 flex flex-col items-center min-[992px]:items-start text-center min-[992px]:text-left">
-            <span
-              ref={captionLine1Ref}
-              onMouseEnter={() =>
-                handleCaptionHover(
-                  captionLine1Ref.current,
-                  "a decade of design instinct."
-                )
-              }
-              className="caption-fill-row block cursor-pointer pointer-events-auto w-fit select-none will-change-[transform,opacity] pb-0.5 min-[992px]:pb-2 text-center min-[992px]:text-left mx-auto min-[992px]:mx-0 whitespace-normal min-[992px]:whitespace-nowrap"
-            >
-              {renderCaptionChars("a decade of design instinct.")}
-            </span>
-            <span
-              ref={captionLine2Ref}
-              onMouseEnter={() =>
-                handleCaptionHover(
-                  captionLine2Ref.current,
-                  "engineered to feel right."
-                )
-              }
-              className="caption-fill-row block cursor-pointer pointer-events-auto w-fit select-none will-change-[transform,opacity] pb-0.5 min-[992px]:pb-2 text-center min-[992px]:text-left mx-auto min-[992px]:mx-0 whitespace-normal min-[992px]:whitespace-nowrap"
-            >
-              {renderCaptionChars("engineered to feel right.")}
-            </span>
-            <span
-              ref={captionLine3Ref}
-              onMouseEnter={() =>
-                handleCaptionHover(
-                  captionLine3Ref.current,
-                  "crafting systems across the stack."
-                )
-              }
-              className="caption-fill-row block cursor-pointer pointer-events-auto w-fit select-none will-change-[transform,opacity] pb-0.5 min-[992px]:pb-2 text-center min-[992px]:text-left mx-auto min-[992px]:mx-0 whitespace-normal min-[992px]:whitespace-nowrap"
-            >
-              {renderCaptionChars("crafting systems across the stack.")}
-            </span>
-            <span
-              ref={captionLine4Ref}
-              onMouseEnter={() =>
-                handleCaptionHover(
-                  captionLine4Ref.current,
-                  "obsessing over the experience in between."
-                )
-              }
-              className="caption-fill-row block cursor-pointer pointer-events-auto w-fit select-none will-change-[transform,opacity] pb-0.5 min-[992px]:pb-2 text-center min-[992px]:text-left mx-auto min-[992px]:mx-0 whitespace-normal min-[992px]:whitespace-nowrap"
-            >
-              {renderCaptionChars("obsessing over the experience in between.")}
-            </span>
+          <h2 className="font-main font-black lowercase text-[clamp(1.25rem,4.2vw,1.85rem)] sm:text-[clamp(1.45rem,4vw,2.1rem)] min-[992px]:text-[clamp(1.35rem,2.05vw,2.2rem)] xl:text-[clamp(1.55rem,2.2vw,2.5rem)] leading-[1.2] min-[992px]:leading-[1.15] tracking-tight select-none max-w-full space-y-1.5 sm:space-y-2 min-[992px]:space-y-3 flex flex-col items-center min-[992px]:items-start text-center min-[992px]:text-left">
+            {CAPTION_LINES.map((lineText, idx) => (
+              <span
+                key={idx}
+                ref={(el) => {
+                  captionLineRefs.current[idx] = el;
+                }}
+                onMouseEnter={() =>
+                  handleCaptionEnter(captionLineRefs.current[idx])
+                }
+                onMouseLeave={() =>
+                  handleCaptionLeave(captionLineRefs.current[idx])
+                }
+                className="caption-fill-row block cursor-pointer pointer-events-auto w-fit max-w-full select-none will-change-[transform,opacity] pb-0.5 min-[992px]:pb-1 text-center min-[992px]:text-left whitespace-normal"
+              >
+                {renderCaptionChars(lineText)}
+              </span>
+            ))}
           </h2>
-        </div>
 
-        {/* ── Mobile-Only Section (< 992px): Profile Card & 'My Story' Button positioned below caption text ── */}
-        <div className="block min-[992px]:hidden w-full flex flex-col items-center justify-center my-5 sm:my-6 pointer-events-none">
-          <div className="relative w-[min(340px,84vw)] h-[210px] sm:w-[400px] sm:h-[260px] rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.85)] bg-brand-dark flex items-end justify-center pointer-events-auto rotate-[-2deg]">
-            <div onClick={openStory} className="absolute inset-0 cursor-pointer">
-              <ScrambleHoverEffect className="w-full h-full" />
-            </div>
-            <div className="relative z-10 mb-3.5 pointer-events-auto">
-              <button
-                onClick={openStory}
-                className="group rounded-full px-5 py-2.5 bg-brand-orange text-white font-main font-bold text-xs tracking-wider uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] flex items-center gap-2 select-none rotate-[2.5deg]"
-              >
-                <span>My story</span>
-                <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
-                  ↗
-                </span>
-              </button>
-            </div>
+          {/* Mobile-only My Story trigger kept accessible right under text */}
+          <div className="mt-6 flex min-[992px]:hidden pointer-events-auto">
+            <button
+              ref={mobileStoryBtnRef}
+              onClick={openStory}
+              className="group rounded-full px-5 py-2.5 bg-brand-orange text-white font-main font-bold text-xs tracking-wider uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] flex items-center gap-2 select-none"
+            >
+              <span>My story</span>
+              <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                ↗
+              </span>
+            </button>
           </div>
         </div>
 
-        {/* ── Layer 3 (Desktop Only, z-20): 'My Story' Button at Bottom Center-Right with Parallax ── */}
-        <div className="hidden min-[992px]:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none w-[min(600px,92vw)] h-[min(550px,65vh)] items-end justify-center">
-          <div
-            ref={myStoryBtnAnchorRef}
-            className="w-full h-full relative flex items-end justify-center pointer-events-none will-change-transform"
-          >
-            <div className="mb-7 ml-12 sm:ml-16 pointer-events-auto">
-              <button
-                id="my-story-btn"
-                ref={myStoryBtnRef}
-                onClick={openStory}
-                className="group rounded-full px-7 py-3.5 bg-brand-orange text-white font-main font-bold text-xs sm:text-sm tracking-widest uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center gap-2.5 shrink-0 select-none pointer-events-auto whitespace-nowrap will-change-transform rotate-[3.5deg]"
-              >
-                <span>My story</span>
-                <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/20 flex items-center justify-center text-xs group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
-                  ↗
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Bottom Bar: Social Icons (Left) & Toolkit Trigger (Right) ── */}
-        <div className="w-full flex items-end justify-between mt-auto pt-4 sm:pt-6 relative z-10 pointer-events-none shrink-0">
-          {/* Bottom Left: Social Icons replacing 'Curated dossier' */}
-          <div className="pointer-events-auto flex items-center">
+        {/* ── Mobile: Toolkit (Middle) & Socials (Bottom) | Desktop: Socials (Bottom-Left) & Toolkit (Bottom-Right) ── */}
+        <div className="w-full flex-1 min-[992px]:flex-none flex flex-col min-[992px]:flex-row items-center min-[992px]:items-end justify-between gap-8 min-[992px]:gap-0 mt-8 min-[992px]:mt-auto pt-4 sm:pt-6 relative z-10 pointer-events-none shrink-0">
+          {/* Social Icons: bottom on mobile (order-2), bottom-left on desktop (order-1) */}
+          <div className="order-2 min-[992px]:order-1 pointer-events-auto flex items-center mt-auto min-[992px]:mt-0">
             <SocialLinks />
           </div>
 
-          {/* Bottom Right: My Toolkit Link & Staggered Stacked Items */}
-          <div className="pointer-events-auto relative">
+          {/* My Toolkit: middle below text on mobile (order-1), bottom-right on desktop (order-2) */}
+          <div className="order-1 min-[992px]:order-2 pointer-events-auto relative my-auto min-[992px]:my-0">
             <Toolkit />
           </div>
         </div>
       </div>
 
       {/* ── State 2: Spacious Detail Card with Elastic Jump Entrance ──── */}
-      {/* Subtle Backdrop overlay for click-dismiss outside */}
       <div
         ref={storyBackdropRef}
         onClick={closeStory}
@@ -706,7 +414,6 @@ export const TextGradientFill = () => {
         aria-hidden="true"
       />
 
-      {/* The Enlarged Detail Card Centered with Zero Sticky Scroll */}
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
         <div
           ref={storyCardRef}
@@ -714,7 +421,7 @@ export const TextGradientFill = () => {
             boxShadow:
               "0 30px 80px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3)",
           }}
-          className="w-[min(880px,94vw)] min-h-[380px] sm:min-h-[440px] bg-brand-orange rounded-3xl border border-white/25 flex flex-col p-6 sm:p-9 text-white pointer-events-auto select-text will-change-transform shadow-2xl justify-between"
+          className="w-[min(880px,94vw)] max-h-[85vh] overflow-y-auto min-h-[380px] sm:min-h-[440px] bg-brand-orange rounded-3xl border border-white/25 flex flex-col p-6 sm:p-9 text-white pointer-events-auto select-text will-change-transform shadow-2xl justify-between"
         >
           {/* Non-sticky Card Header */}
           <div className="flex items-center justify-between pb-4 sm:pb-5 border-b border-white/25 shrink-0">
