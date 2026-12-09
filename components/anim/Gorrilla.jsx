@@ -148,7 +148,7 @@ export const Gorrilla = () => {
         window.removeEventListener("mouseleave", figLeaveEvent);
       };
     },
-    { scope: faceTrackerRef, dependencies: [isDesktop] },
+    { scope: faceTrackerRef, dependencies: [isDesktop], revertOnUpdate: true },
   );
 
   // Phone Screen Tilt Effect (< 992px)
@@ -231,7 +231,7 @@ export const Gorrilla = () => {
         });
       };
     },
-    { scope: faceTrackerRef, dependencies: [isMobileTilt] },
+    { scope: faceTrackerRef, dependencies: [isMobileTilt], revertOnUpdate: true },
   );
 
   return (

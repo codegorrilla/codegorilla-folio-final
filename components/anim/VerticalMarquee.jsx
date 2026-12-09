@@ -48,6 +48,7 @@ export const VerticalMarquee = ({ text = "code.gorrilla", speed = 10 }) => {
         start: "top top",
         end: "bottom bottom",
         onUpdate: (self) => {
+          if (!container.current) return;
           const velocity = self.getVelocity();
           // self.direction is 1 (down) or -1 (up)
           // Add velocity to speed it up. Divide by a constant to scale velocity effect.
@@ -68,7 +69,7 @@ export const VerticalMarquee = ({ text = "code.gorrilla", speed = 10 }) => {
         },
       });
     },
-    { scope: container, dependencies: [isVisible] },
+    { scope: container, dependencies: [isVisible], revertOnUpdate: true },
   );
 
   if (!isVisible) return null;

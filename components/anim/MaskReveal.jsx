@@ -67,7 +67,7 @@ export const MaskReveal = () => {
       window.addEventListener("mousemove", handleMouseMove);
       return () => window.removeEventListener("mousemove", handleMouseMove);
     },
-    { scope: container, dependencies: [isDesktop] },
+    { scope: container, dependencies: [isDesktop], revertOnUpdate: true },
   );
 
   return (
