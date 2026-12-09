@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { PRELOADER_TIMING } from "@/components/anim/Preloader";
 
 gsap.registerPlugin(SplitText, ScrollTrigger);
 
@@ -68,7 +69,7 @@ const Header = ({ variant = "hero", triggerRef }) => {
         mm.add("(min-width: 992px)", () => {
           gsap.set(headerRef.current, {
             opacity: 1,
-            delay: 3.7,
+            delay: PRELOADER_TIMING.headerDesktopDelay,
             onComplete: setupScrollTrigger,
           });
         });
@@ -79,7 +80,7 @@ const Header = ({ variant = "hero", triggerRef }) => {
             { opacity: 0 },
             {
               opacity: 1,
-              delay: 3.0,
+              delay: PRELOADER_TIMING.headerMobileDelay,
               duration: 1.2,
               ease: "power2.out",
               onComplete: setupScrollTrigger,
@@ -88,7 +89,7 @@ const Header = ({ variant = "hero", triggerRef }) => {
         });
 
         // Delay SplitText until after the preloader finishes to prevent bounding box shifts
-        gsap.delayedCall(3.75, initHoverEffect);
+        gsap.delayedCall(PRELOADER_TIMING.headerHoverDelay, initHoverEffect);
       } else if (variant === "about") {
         const mm = gsap.matchMedia();
 

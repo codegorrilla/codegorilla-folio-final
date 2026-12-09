@@ -3,6 +3,7 @@ import React, { useRef, useEffect, useState } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
+import { PRELOADER_TIMING } from "@/components/anim/Preloader";
 import gorrillaFace from "@/assets/monkey/monkey-face.png";
 import gorrillaLeftEye from "@/assets/monkey/monkey-left-eye.png";
 import gorrillaRightEye from "@/assets/monkey/monkey-right-eye.png";
@@ -57,7 +58,7 @@ export const Gorrilla = () => {
         {
           scale: 1,
           duration: 1.3,
-          delay: 3.0,
+          delay: PRELOADER_TIMING.heroRevealDelay,
           ease: "elastic.out(1, 0.4)",
           transformOrigin: "center",
         },
