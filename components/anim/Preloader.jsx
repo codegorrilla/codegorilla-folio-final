@@ -10,11 +10,11 @@ const CODE_CHARS = ["c", "o", "d", "e"];
 const GORRILLA_CHARS = ["g", "o", "r", "r", "i", "l", "l", "a"];
 
 export const PRELOADER_TIMING = {
-  outroStart: 3.7,
-  heroRevealDelay: 4.45,
-  headerDesktopDelay: 5.2,
-  headerHoverDelay: 5.25,
-  headerMobileDelay: 4.45,
+  outroStart: 4.85,
+  heroRevealDelay: 5.6,
+  headerDesktopDelay: 6.35,
+  headerHoverDelay: 6.4,
+  headerMobileDelay: 5.6,
 };
 
 /**
@@ -117,8 +117,8 @@ const Preloader = ({ onComplete }) => {
       const rightEdgeX = vw - rightPadding - dotRect.width / 2 - dotCenterX;
       const slotHalfWidth = slotRect.width / 2;
 
-      const entryPeak = Math.min(vh * 0.2, 165);
-      const bounceScale = Math.min(1, Math.max(0.55, vw / 1100));
+      const entryPeak = Math.min(vh * 0.3, 260);
+      const bounceScale = Math.min(1.15, Math.max(0.65, vh / 820));
 
       // Initial state: words invisible & pushed together (no space between 'code' and 'gorrilla')
       gsap.set(codeGroupEl, { x: slotHalfWidth });
@@ -135,11 +135,12 @@ const Preloader = ({ onComplete }) => {
         const dir = idx % 2 === 0 ? 1 : -1;
         gsap.set(letter, {
           opacity: 0,
-          y: 115,
+          y: 125,
           x: 0,
-          scaleX: 0.72,
-          scaleY: 0.72,
-          rotation: -dir * 15,
+          scaleX: 0.62,
+          scaleY: 0.62,
+          rotation: -dir * 22,
+          skewX: -dir * 10,
           transformOrigin: "center center",
         });
       });
@@ -151,12 +152,12 @@ const Preloader = ({ onComplete }) => {
         },
       });
 
-      // ── 1. Ball enters from left edge with bounce animation across viewport ──
-      const entryDropDuration = 0.16;
+      // ── 1. Ball enters from left edge with prominent, readable bounce animation ──
+      const entryDropDuration = 0.26;
       const travelBounces = [
-        { peak: 135 * bounceScale, halfDuration: 0.16, squashX: 1.24, squashY: 0.78 },
-        { peak: 98 * bounceScale, halfDuration: 0.15, squashX: 1.2, squashY: 0.82 },
-        { peak: 72 * bounceScale, halfDuration: 0.14, squashX: 1.16, squashY: 0.86 },
+        { peak: 215 * bounceScale, halfDuration: 0.28, squashX: 1.36, squashY: 0.68 },
+        { peak: 165 * bounceScale, halfDuration: 0.25, squashX: 1.3, squashY: 0.74 },
+        { peak: 120 * bounceScale, halfDuration: 0.22, squashX: 1.24, squashY: 0.79 },
       ];
       const travelTotalDuration =
         entryDropDuration +
@@ -194,16 +195,17 @@ const Preloader = ({ onComplete }) => {
         tl,
         dotEl,
         [
-          { peak: 56 * bounceScale, halfDuration: 0.13, squashX: 1.14, squashY: 0.87 },
-          { peak: 34 * bounceScale, halfDuration: 0.16, squashX: 1.1, squashY: 0.91 },
-          { peak: 18 * bounceScale, halfDuration: 0.2, squashX: 1.06, squashY: 0.95 },
-          { peak: 8 * bounceScale, halfDuration: 0.25, squashX: 1.03, squashY: 0.97 },
+          { peak: 102 * bounceScale, halfDuration: 0.17, squashX: 1.24, squashY: 0.78 },
+          { peak: 68 * bounceScale, halfDuration: 0.2, squashX: 1.18, squashY: 0.84 },
+          { peak: 38 * bounceScale, halfDuration: 0.23, squashX: 1.12, squashY: 0.89 },
+          { peak: 16 * bounceScale, halfDuration: 0.26, squashX: 1.07, squashY: 0.94 },
         ],
         "lettersStart",
       );
 
-      // Staggered balloon-float + jiggly bounce for 'code' followed by 'gorrilla'
-      const letterStagger = 0.075;
+      // Staggered balloon-float + pronounced jiggly bounce for 'code' followed by 'gorrilla'
+      const letterStagger = 0.07;
+      const letterAnimDuration = 0.9;
       allLetters.forEach((letter, idx) => {
         const dir = idx % 2 === 0 ? 1 : -1;
         const startAt = `lettersStart+=${idx * letterStagger}`;
@@ -214,7 +216,7 @@ const Preloader = ({ onComplete }) => {
             letter,
             {
               opacity: 1,
-              duration: 0.18,
+              duration: 0.16,
               ease: "power1.out",
             },
             0,
@@ -222,104 +224,149 @@ const Preloader = ({ onComplete }) => {
           .to(
             letter,
             {
-              y: -24,
-              x: dir * 7,
-              rotation: dir * 11,
-              scaleX: 0.91,
-              scaleY: 1.12,
-              duration: 0.26,
+              y: -32,
+              x: dir * 11,
+              rotation: dir * 18,
+              skewX: dir * 12,
+              scaleX: 0.84,
+              scaleY: 1.2,
+              duration: 0.22,
               ease: "power2.out",
             },
             0,
           )
           .to(letter, {
-            y: 10,
-            x: -dir * 5,
-            rotation: -dir * 8,
-            scaleX: 1.09,
-            scaleY: 0.91,
-            duration: 0.18,
+            y: 15,
+            x: -dir * 9,
+            rotation: -dir * 14,
+            skewX: -dir * 11,
+            scaleX: 1.18,
+            scaleY: 0.84,
+            duration: 0.16,
             ease: "sine.inOut",
           })
           .to(letter, {
-            y: -6,
-            x: dir * 3,
-            rotation: dir * 4,
-            scaleX: 0.96,
-            scaleY: 1.04,
-            duration: 0.16,
+            y: -11,
+            x: dir * 6,
+            rotation: dir * 10,
+            skewX: dir * 8,
+            scaleX: 0.9,
+            scaleY: 1.12,
+            duration: 0.15,
+            ease: "sine.inOut",
+          })
+          .to(letter, {
+            y: 5,
+            x: -dir * 4,
+            rotation: -dir * 5,
+            skewX: -dir * 4,
+            scaleX: 1.07,
+            scaleY: 0.94,
+            duration: 0.13,
+            ease: "sine.inOut",
+          })
+          .to(letter, {
+            y: -2,
+            x: dir * 2,
+            rotation: dir * 2.5,
+            skewX: dir * 2,
+            scaleX: 0.97,
+            scaleY: 1.03,
+            duration: 0.12,
             ease: "sine.inOut",
           })
           .to(letter, {
             y: 0,
             x: 0,
             rotation: 0,
+            skewX: 0,
             scaleX: 1,
             scaleY: 1,
-            duration: 0.14,
+            duration: 0.12,
             ease: "power2.out",
           });
 
         tl.add(letterTl, startAt);
       });
 
-      // ── 4. Wait 5ms after all letters stand straight, then push 'code' & 'gorrilla' apart ──
+      // ── 4. Wait 5ms after all letters stand straight, then gently spring 'code' & 'gorrilla' apart ──
       const lettersFinishTime =
-        travelTotalDuration + (allLetters.length - 1) * letterStagger + 0.74;
+        travelTotalDuration + (allLetters.length - 1) * letterStagger + letterAnimDuration;
       tl.addLabel("lettersEnd", lettersFinishTime);
       tl.addLabel("pushApart", "lettersEnd+=0.005");
+
+      const pushOvershoot = Math.max(4, slotHalfWidth * 0.25);
 
       tl.to(
         codeGroupEl,
         {
-          x: 0,
-          duration: 0.44,
-          ease: "back.out(2.3)",
+          x: -pushOvershoot,
+          duration: 0.22,
+          ease: "power2.out",
         },
         "pushApart",
-      ).to(
-        gorrillaGroupEl,
-        {
-          x: 0,
-          duration: 0.44,
-          ease: "back.out(2.3)",
-        },
-        "pushApart",
-      );
+      )
+        .to(
+          gorrillaGroupEl,
+          {
+            x: pushOvershoot,
+            duration: 0.22,
+            ease: "power2.out",
+          },
+          "pushApart",
+        )
+        .to(
+          codeGroupEl,
+          {
+            x: 0,
+            duration: 0.62,
+            ease: "elastic.out(1, 0.28)",
+          },
+          "pushApart+=0.22",
+        )
+        .to(
+          gorrillaGroupEl,
+          {
+            x: 0,
+            duration: 0.62,
+            ease: "elastic.out(1, 0.28)",
+          },
+          "pushApart+=0.22",
+        );
 
       // ── 5. White dot dashes into the opened space, aligned with the word baseline ──
-      tl.addLabel("dotDash", "pushApart+=0.38");
+      tl.addLabel("dotDash", "pushApart+=0.42");
       tl.to(
         dotEl,
         {
-          x: rightEdgeX + 10,
+          x: rightEdgeX + 14,
           y: 0,
           scaleX: 0.82,
-          scaleY: 1.18,
-          duration: 0.06,
+          scaleY: 1.2,
+          duration: 0.11,
           ease: "power2.out",
         },
         "dotDash",
       )
         .to(dotEl, {
-          x: rightEdgeX * 0.22,
-          scaleX: 1.55,
-          scaleY: 0.68,
-          duration: 0.2,
-          ease: "power3.in",
+          x: rightEdgeX * 0.35,
+          scaleX: 1.42,
+          scaleY: 0.74,
+          duration: 0.26,
+          ease: "power2.in",
         })
         .to(dotEl, {
           x: 0,
           scaleX: 0.86,
-          scaleY: 1.14,
-          duration: 0.12,
+          scaleY: 1.15,
+          duration: 0.2,
           ease: "power2.out",
         })
         .to(dotEl, {
           scaleX: 1,
           scaleY: 1,
-          duration: 0.12,
-          ease: "elastic.out(1, 0.5)",
+          duration: 0.18,
+          ease: "elastic.out(1, 0.48)",
         });
 
       const mm = gsap.matchMedia();
@@ -420,11 +467,11 @@ const Preloader = ({ onComplete }) => {
         <span
           ref={dotSlotRef}
           aria-hidden="true"
-          className="relative inline-block align-baseline w-[0.25em] h-[0.19em]"
+          className="relative inline-block align-baseline w-[0.32em] h-[0.24em]"
         >
           <span
             ref={dotRef}
-            className="block absolute bottom-0 left-0 right-0 mx-auto w-[0.19em] h-[0.19em] rounded-full bg-white"
+            className="block absolute bottom-0 left-0 right-0 mx-auto w-[0.24em] h-[0.24em] rounded-full bg-white"
           />
         </span>
 
