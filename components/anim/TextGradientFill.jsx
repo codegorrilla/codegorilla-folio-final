@@ -17,6 +17,26 @@ const CAPTION_LINES = [
   "obsessing over the experience in between.",
 ];
 
+const EXPERIENCE_MILESTONES = [
+  {
+    index: "01",
+    phase: "UI & Design Systems",
+    summary:
+      "10+ yrs crafting interfaces, visual hierarchy, and design systems.",
+  },
+  {
+    index: "02",
+    phase: "React & Node.js Core",
+    summary:
+      "Built React & Node.js foundations in parallel—bridging client UI and server logic.",
+  },
+  {
+    index: "03",
+    phase: "Full-Stack & Data",
+    summary: "Modular Node.js / Express APIs backed by PostgreSQL & MongoDB.",
+  },
+];
+
 // Render caption line split into words and characters for gradient sweep & SplitText-style hover
 const renderCaptionChars = (text) => {
   const words = text.split(" ");
@@ -41,8 +61,11 @@ const renderCaptionChars = (text) => {
 export const TextGradientFill = () => {
   const containerRef = useRef(null);
   const captionLineRefs = useRef([]);
+  const milestoneTrackRef = useRef(null);
+  const milestoneFillRef = useRef(null);
+  const milestoneItemRefs = useRef([]);
+  const milestoneDotRefs = useRef([]);
   const myStoryBtnRef = useRef(null);
-  const mobileStoryBtnRef = useRef(null);
 
   // Hidden Detail Card & Backdrop refs
   const storyBackdropRef = useRef(null);
@@ -89,13 +112,17 @@ export const TextGradientFill = () => {
     });
   };
 
-  // ── Scroll Entrance & Sticky Gradient Fill Timelines (Desktop Only >= 992px) ──
+  // ── Scroll Entrance, Gradient Fill & Milestone Rail (Desktop Only >= 992px) ──
   useGSAP(
     () => {
       const aboutCard = containerRef.current?.closest(".sticky-card");
       if (!aboutCard) return;
 
       const lines = captionLineRefs.current.filter(Boolean);
+      const milestoneItems = milestoneItemRefs.current.filter(Boolean);
+      const milestoneDots = milestoneDotRefs.current.filter(Boolean);
+      const milestoneTrack = milestoneTrackRef.current;
+      const milestoneFill = milestoneFillRef.current;
       const mm = gsap.matchMedia();
 
       const measureLineOffsets = () => {
@@ -105,24 +132,27 @@ export const TextGradientFill = () => {
           const charSpans = line.querySelectorAll(".caption-char");
           charSpans.forEach((span) => {
             const sRect = span.getBoundingClientRect();
-            span.style.setProperty("--char-x", `${sRect.left - lineRect.left}px`);
+            span.style.setProperty(
+              "--char-x",
+              `${sRect.left - lineRect.left}px`,
+            );
           });
         });
       };
 
-      // Desktop >= 992px: entrance, sticky gradient fill, and hover character layout measurement
+      // Desktop >= 992px: entrance, sticky gradient fill, and scroll-linked milestone rail
       mm.add("(min-width: 992px)", () => {
         lines.forEach((line) => line.style.setProperty("--sweep", "0"));
         measureLineOffsets();
 
-        // 1. Entrance: rows appear from bottom staggered in #333
+        // 1. Entrance: left caption rows + right milestone track appear as About scrolls in
         gsap.fromTo(
           lines,
-          { y: 60, opacity: 0 },
+          { y: 50, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            stagger: 0.14,
+            stagger: 0.12,
             ease: "power2.out",
             scrollTrigger: {
               trigger: aboutCard,
@@ -133,7 +163,25 @@ export const TextGradientFill = () => {
           },
         );
 
-        // 2. Gradient Fill: while About remains sticky at top: 0, sweep #333 -> yellow
+        if (milestoneTrack) {
+          gsap.fromTo(
+            milestoneTrack,
+            { y: 40, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              ease: "power2.out",
+              scrollTrigger: {
+                trigger: aboutCard,
+                start: "top 85%",
+                end: "top top",
+                scrub: 1,
+              },
+            },
+          );
+        }
+
+        // 2. Gradient Fill & Scroll-Linked Experience Milestones (pinned +=2200)
         const fillTl = gsap.timeline({
           scrollTrigger: {
             trigger: aboutCard,
@@ -159,8 +207,60 @@ export const TextGradientFill = () => {
                 line.style.setProperty("--sweep", sweepProgress[key]);
               },
             },
-            "+=0.15",
+            idx * 1.15,
           );
+        });
+
+        // Sync vertical milestone progress bar & 3 milestone nodes across the exact same timeline span
+        const totalDuration = fillTl.duration() || 4.6;
+        if (milestoneFill) {
+          gsap.set(milestoneFill, { scaleY: 0, transformOrigin: "top center" });
+          fillTl.to(
+            milestoneFill,
+            {
+              scaleY: 1,
+              ease: "none",
+              duration: totalDuration,
+            },
+            0,
+          );
+        }
+
+        milestoneItems.forEach((item, idx) => {
+          const dot = milestoneDots[idx];
+          const startPos = idx * (totalDuration / milestoneItems.length);
+          const stepDur = totalDuration / milestoneItems.length;
+
+          gsap.set(item, { opacity: 0.35, x: 8 });
+          fillTl.to(
+            item,
+            {
+              opacity: 1,
+              x: 0,
+              duration: stepDur * 0.45,
+              ease: "power2.out",
+            },
+            startPos,
+          );
+
+          if (dot) {
+            gsap.set(dot, {
+              scale: 1,
+              backgroundColor: "rgba(255, 255, 255, 0.25)",
+              boxShadow: "0 0 0 0 rgba(255, 191, 0, 0)",
+            });
+            fillTl.to(
+              dot,
+              {
+                scale: 1.35,
+                backgroundColor: "#ffbf00",
+                boxShadow: "0 0 0 5px rgba(240, 73, 58, 0.28)",
+                duration: stepDur * 0.4,
+                ease: "back.out(2)",
+              },
+              startPos,
+            );
+          }
         });
 
         window.addEventListener("resize", measureLineOffsets);
@@ -209,8 +309,14 @@ export const TextGradientFill = () => {
     const btn = myStoryBtnRef.current;
     if (!btn) return;
 
-    const btnXTo = gsap.quickTo(btn, "x", { duration: 0.35, ease: "power2.out" });
-    const btnYTo = gsap.quickTo(btn, "y", { duration: 0.35, ease: "power2.out" });
+    const btnXTo = gsap.quickTo(btn, "x", {
+      duration: 0.35,
+      ease: "power2.out",
+    });
+    const btnYTo = gsap.quickTo(btn, "y", {
+      duration: 0.35,
+      ease: "power2.out",
+    });
 
     const handleMouseMove = (e) => {
       if (isStoryOpen || window.innerWidth < 992) return;
@@ -329,63 +435,99 @@ export const TextGradientFill = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full flex-1 min-h-[86vh] flex flex-col justify-between select-none"
+      className="relative w-full flex-1 flex flex-col justify-between select-none"
     >
       {/* ── Primary About Section Canvas ────────────────────────────────────── */}
-      <div className="relative w-full flex-1 flex flex-col justify-between py-4 sm:py-6 xl:py-8">
-        {/* ── Center Stage (Desktop Only >= 992px): Interactive 3D Particle Bust + My Story CTA ── */}
-        <div className="hidden min-[992px]:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-0 flex-col items-center justify-center pointer-events-none">
+      <div className="relative w-full flex-1 flex flex-col justify-between py-2 sm:py-3">
+        {/* ── Main Content Row: Left Split Text (Top on Mobile) & Right Scroll-Linked Milestones ── */}
+        <div className="relative z-10 w-full min-[992px]:flex-1 flex flex-col min-[992px]:flex-row items-center min-[992px]:justify-between gap-4 min-[992px]:gap-6 pointer-events-none">
+          {/* Left Column (Desktop) / Top Section (Mobile): Split Text Block */}
+          <div className="w-full min-[992px]:w-[31%] xl:w-[32%] min-[992px]:max-w-[430px] text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start">
+            <span className="block text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-brand-orange mb-2.5 min-[992px]:mb-4 pointer-events-auto">
+              About
+            </span>
+
+            <h2 className="font-main font-black lowercase text-[clamp(1.15rem,4vw,1.65rem)] sm:text-[clamp(1.35rem,3.8vw,1.95rem)] min-[992px]:text-[clamp(1.3rem,1.95vw,2.1rem)] xl:text-[clamp(1.45rem,2.1vw,2.35rem)] leading-[1.22] min-[992px]:leading-[1.2] tracking-tight select-none max-w-full space-y-1 min-[992px]:space-y-2 flex flex-col items-center min-[992px]:items-start text-center min-[992px]:text-left">
+              {CAPTION_LINES.map((lineText, idx) => (
+                <span
+                  key={idx}
+                  ref={(el) => {
+                    captionLineRefs.current[idx] = el;
+                  }}
+                  onMouseEnter={() =>
+                    handleCaptionEnter(captionLineRefs.current[idx])
+                  }
+                  onMouseLeave={() =>
+                    handleCaptionLeave(captionLineRefs.current[idx])
+                  }
+                  className="caption-fill-row block cursor-pointer pointer-events-auto w-fit max-w-full select-none will-change-[transform,opacity] text-center min-[992px]:text-left whitespace-normal"
+                >
+                  {renderCaptionChars(lineText)}
+                </span>
+              ))}
+            </h2>
+          </div>
+
+          {/* Right Column (Desktop Only >= 992px): Scroll-Linked Experience Milestones Rail */}
+          <aside
+            ref={milestoneTrackRef}
+            aria-label="Experience milestones"
+            className="hidden min-[992px]:flex flex-col min-[992px]:w-[27%] xl:w-[26%] min-[992px]:max-w-[340px] pointer-events-auto"
+          >
+            <span className="font-main font-bold text-[15px] tracking-[0.24em] text-white/45 mb-5">
+              how I got here
+            </span>
+
+            <div className="relative pl-6">
+              {/* Vertical rail track & scroll-driven progress fill */}
+              <div className="absolute left-[5px] top-2 bottom-2 w-[2px] bg-white/10 rounded-full overflow-hidden">
+                <div
+                  ref={milestoneFillRef}
+                  className="w-full h-full bg-gradient-to-b from-brand-orange via-brand-yellow to-brand-yellow rounded-full"
+                />
+              </div>
+
+              <ol className="flex flex-col gap-6">
+                {EXPERIENCE_MILESTONES.map((item, idx) => (
+                  <li
+                    key={item.index}
+                    ref={(el) => {
+                      milestoneItemRefs.current[idx] = el;
+                    }}
+                    className="relative"
+                  >
+                    <span
+                      ref={(el) => {
+                        milestoneDotRefs.current[idx] = el;
+                      }}
+                      className="absolute -left-[23px] top-1.5 w-2.5 h-2.5 rounded-full bg-white/25"
+                      aria-hidden="true"
+                    />
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-brand-orange mb-1">
+                      {item.index} {"//"} {item.phase}
+                    </div>
+                    <p className="font-main font-medium text-xs xl:text-sm leading-relaxed text-white/85">
+                      {item.summary}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </aside>
+        </div>
+
+        {/* ── Center Stage (Desktop >= 992px & Mobile Portrait < 992px): 3D Particle Bust + My Story CTA ── */}
+        <div className="flex flex-col items-center justify-center my-3 min-[992px]:my-0 min-[992px]:absolute min-[992px]:left-1/2 min-[992px]:top-1/2 min-[992px]:-translate-x-1/2 min-[992px]:-translate-y-1/2 z-0 pointer-events-none">
           <ParticleBust />
           <div className="mt-2 pointer-events-auto">
             <button
               id="my-story-btn"
               ref={myStoryBtnRef}
               onClick={openStory}
-              className="group rounded-full px-7 py-3.5 bg-brand-orange text-white font-main font-bold text-xs sm:text-sm tracking-widest uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center gap-2.5 shrink-0 select-none whitespace-nowrap will-change-transform"
+              className="group rounded-full px-5 py-2.5 min-[992px]:px-7 min-[992px]:py-3.5 bg-brand-orange text-white font-main font-bold text-xs min-[992px]:text-sm tracking-wider min-[992px]:tracking-widest uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center gap-2 min-[992px]:gap-2.5 shrink-0 select-none whitespace-nowrap will-change-transform"
             >
               <span>My story</span>
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white/20 flex items-center justify-center text-xs group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
-                ↗
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* ── Left Column (Desktop) / Top Section (Mobile): Split Text Block ── */}
-        <div className="relative z-10 w-full min-[992px]:w-[32%] xl:w-[33%] min-[992px]:max-w-[450px] min-[992px]:my-auto text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start pointer-events-none">
-          <span className="block text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-brand-orange mb-3 min-[992px]:mb-5 pointer-events-auto">
-            About
-          </span>
-
-          <h2 className="font-main font-black lowercase text-[clamp(1.25rem,4.2vw,1.85rem)] sm:text-[clamp(1.45rem,4vw,2.1rem)] min-[992px]:text-[clamp(1.35rem,2.05vw,2.2rem)] xl:text-[clamp(1.55rem,2.2vw,2.5rem)] leading-[1.2] min-[992px]:leading-[1.15] tracking-tight select-none max-w-full space-y-1.5 sm:space-y-2 min-[992px]:space-y-3 flex flex-col items-center min-[992px]:items-start text-center min-[992px]:text-left">
-            {CAPTION_LINES.map((lineText, idx) => (
-              <span
-                key={idx}
-                ref={(el) => {
-                  captionLineRefs.current[idx] = el;
-                }}
-                onMouseEnter={() =>
-                  handleCaptionEnter(captionLineRefs.current[idx])
-                }
-                onMouseLeave={() =>
-                  handleCaptionLeave(captionLineRefs.current[idx])
-                }
-                className="caption-fill-row block cursor-pointer pointer-events-auto w-fit max-w-full select-none will-change-[transform,opacity] pb-0.5 min-[992px]:pb-1 text-center min-[992px]:text-left whitespace-normal"
-              >
-                {renderCaptionChars(lineText)}
-              </span>
-            ))}
-          </h2>
-
-          {/* Mobile-only My Story trigger kept accessible right under text */}
-          <div className="mt-6 flex min-[992px]:hidden pointer-events-auto">
-            <button
-              ref={mobileStoryBtnRef}
-              onClick={openStory}
-              className="group rounded-full px-5 py-2.5 bg-brand-orange text-white font-main font-bold text-xs tracking-wider uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] flex items-center gap-2 select-none"
-            >
-              <span>My story</span>
-              <span className="w-4 h-4 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+              <span className="w-4 h-4 min-[992px]:w-6 min-[992px]:h-6 rounded-full bg-white/20 flex items-center justify-center text-[10px] min-[992px]:text-xs group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
                 ↗
               </span>
             </button>
@@ -393,7 +535,7 @@ export const TextGradientFill = () => {
         </div>
 
         {/* ── Mobile: Toolkit (Middle) & Socials (Bottom) | Desktop: Socials (Bottom-Left) & Toolkit (Bottom-Right) ── */}
-        <div className="w-full flex-1 min-[992px]:flex-none flex flex-col min-[992px]:flex-row items-center min-[992px]:items-end justify-between gap-8 min-[992px]:gap-0 mt-8 min-[992px]:mt-auto pt-4 sm:pt-6 relative z-10 pointer-events-none shrink-0">
+        <div className="w-full min-[992px]:flex-none flex flex-col min-[992px]:flex-row items-center min-[992px]:items-end justify-between gap-4 min-[992px]:gap-0 mt-2 min-[992px]:mt-4 pt-2 sm:pt-4 relative z-10 pointer-events-none shrink-0">
           {/* Social Icons: bottom on mobile (order-2), bottom-left on desktop (order-1) */}
           <div className="order-2 min-[992px]:order-1 pointer-events-auto flex items-center mt-auto min-[992px]:mt-0">
             <SocialLinks />
@@ -426,7 +568,7 @@ export const TextGradientFill = () => {
           {/* Non-sticky Card Header */}
           <div className="flex items-center justify-between pb-4 sm:pb-5 border-b border-white/25 shrink-0">
             <span className="font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.25em] text-white">
-              About // My Story
+              About {"//"} My Story
             </span>
             <button
               id="my-story-close-btn"
@@ -441,16 +583,27 @@ export const TextGradientFill = () => {
           {/* Technical Bio Story */}
           <div className="pt-5 sm:pt-6 font-main font-medium text-[15px] sm:text-[16px] xl:text-[17px] leading-relaxed text-white space-y-3.5 sm:space-y-4">
             <p>
-              I began my career in digital product and web design, spending over a decade crafting interfaces, design systems, and responsive layouts across diverse web ecosystems.
+              I began my career in digital product and web design, spending over
+              a decade crafting interfaces, design systems, and responsive
+              layouts across diverse web ecosystems.
             </p>
             <p>
-              Driven to engineer the full lifecycle of modern applications, I evolved into a React full-stack developer. My core workflow centers on architecting scalable frontends using React and Next.js, backed by modular Node.js/Express server services and RESTful APIs.
+              Driven to engineer the full lifecycle of modern applications, I
+              evolved into a React full-stack developer. My core workflow
+              centers on architecting scalable frontends using React and
+              Next.js, backed by modular Node.js/Express server services and
+              RESTful APIs.
             </p>
             <p>
-              On the data layer, I work proficiently across both document and relational paradigms—designing scalable schemas and aggregation pipelines in MongoDB, as well as structured relational models, indexes, and optimized queries in PostgreSQL.
+              On the data layer, I work proficiently across both document and
+              relational paradigms—designing scalable schemas and aggregation
+              pipelines in MongoDB, as well as structured relational models,
+              indexes, and optimized queries in PostgreSQL.
             </p>
             <p>
-              Bridging a decade of UI/UX discipline with full-stack engineering, I build production-grade software that unites clean, maintainable backend code with performant, pixel-accurate user experiences.
+              Bridging a decade of UI/UX discipline with full-stack engineering,
+              I build production-grade software that unites clean, maintainable
+              backend code with performant, pixel-accurate user experiences.
             </p>
 
             {/* Technical Stack Tags */}

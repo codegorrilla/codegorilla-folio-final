@@ -139,6 +139,8 @@ body {
   }
 
   .caption-char {
+    padding-bottom: 0.14em;
+    margin-bottom: -0.14em;
     background-image: linear-gradient(
       90deg,
       #ffbf00 0%,
@@ -169,6 +171,17 @@ body {
   .caption-fill-row:hover .caption-char {
     -webkit-text-fill-color: #ffffff !important;
     color: #ffffff !important;
+  }
+}
+
+/* ── Mobile Landscape Orientation Guard ─────────────────────────────────── */
+.mobile-landscape-guard {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 550px) and (max-width: 1023px) {
+  .mobile-landscape-guard {
+    display: flex;
   }
 }
 

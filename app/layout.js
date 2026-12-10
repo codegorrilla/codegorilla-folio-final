@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import { Erica_One } from "next/font/google";
 import CustomCursor from "@/components/ui/CustomCursor";
 import VerticalCurtainTransition from "@/components/anim/VerticalCurtainTransition";
+import MobileLandscapeGuard from "@/components/ui/MobileLandscapeGuard";
 
 const ericaOne = Erica_One({
   weight: ["400"], // Must specify weights for non-variable fonts
@@ -58,6 +59,7 @@ export default function RootLayout({ children }) {
         />
         <CustomCursor />
         <VerticalCurtainTransition />
+        <MobileLandscapeGuard />
         {children}
       </body>
     </html>

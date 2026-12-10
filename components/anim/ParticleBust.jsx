@@ -10,6 +10,7 @@ const VERTEX_SHADER = /* glsl */ `
   attribute float aSize;
   attribute float aAlpha;
   attribute float aShade;
+  attribute float aShirt;
   attribute float aPhase;
 
   uniform float uTime;
@@ -20,6 +21,7 @@ const VERTEX_SHADER = /* glsl */ `
 
   varying float vAlpha;
   varying float vShade;
+  varying float vShirt;
   varying float vPulse;
 
   void main() {
@@ -56,6 +58,7 @@ const VERTEX_SHADER = /* glsl */ `
 
     vAlpha = clamp(aAlpha + pulse * 0.22, 0.0, 1.0);
     vShade = clamp(aShade + pulse * 0.16, 0.0, 1.0);
+    vShirt = aShirt;
     vPulse = pulse;
   }
 `;
@@ -63,6 +66,7 @@ const VERTEX_SHADER = /* glsl */ `
 const FRAGMENT_SHADER = /* glsl */ `
   varying float vAlpha;
   varying float vShade;
+  varying float vShirt;
   varying float vPulse;
 
   void main() {
@@ -73,10 +77,17 @@ const FRAGMENT_SHADER = /* glsl */ `
     // Soft spherical droplet falloff
     float soft = smoothstep(0.5, 0.12, dist);
 
-    // Strictly lighter grey palette (#b8bcc4 -> #f2f4f7)
+    // Lighter grey on face/hair/neck (#b8bcc4 -> #f2f4f7)
     vec3 baseGrey = vec3(0.73, 0.75, 0.78);
     vec3 highGrey = vec3(0.94, 0.95, 0.97);
-    vec3 color = mix(baseGrey, highGrey, vShade);
+    vec3 faceColor = mix(baseGrey, highGrey, vShade);
+
+    // Brand yellow (#ffbf00) applied strictly to the shirt
+    vec3 shirtShadow = vec3(0.86, 0.63, 0.0);
+    vec3 shirtHighlight = vec3(1.0, 0.78, 0.16);
+    vec3 shirtColor = mix(shirtShadow, shirtHighlight, vShade);
+
+    vec3 color = mix(faceColor, shirtColor, vShirt);
 
     gl_FragColor = vec4(color, vAlpha * soft);
   }
@@ -85,22 +96,39 @@ const FRAGMENT_SHADER = /* glsl */ `
 export const ParticleBust = ({ className = "" }) => {
   const wrapperRef = useRef(null);
   const canvasHostRef = useRef(null);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const [viewMode, setViewMode] = useState("hidden");
 
-  // Desktop-only mounting (>= 992px); mobile generates zero 3D/particle work
+  // Render on desktop (>= 992px) and mobile portrait (< 992px portrait); hide in mobile landscape
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 992px)");
-    const update = () => setIsDesktop(mq.matches);
+    const desktopMq = window.matchMedia("(min-width: 992px)");
+    const portraitMq = window.matchMedia("(max-width: 991px) and (orientation: portrait)");
+
+    const update = () => {
+      if (desktopMq.matches) {
+        setViewMode("desktop");
+      } else if (portraitMq.matches) {
+        setViewMode("mobile-portrait");
+      } else {
+        setViewMode("hidden");
+      }
+    };
+
     const tid = setTimeout(update, 0);
-    mq.addEventListener("change", update);
+    desktopMq.addEventListener("change", update);
+    portraitMq.addEventListener("change", update);
     return () => {
-      mq.removeEventListener("change", update);
+      desktopMq.removeEventListener("change", update);
+      portraitMq.removeEventListener("change", update);
       clearTimeout(tid);
     };
   }, []);
 
   useEffect(() => {
-    if (!isDesktop) return;
+    if (viewMode === "hidden") return;
+
+    const isDesktop = viewMode === "desktop";
+    const sampleStep = isDesktop ? SAMPLE_STEP : 3;
+    const mobilePointMultiplier = isDesktop ? 1 : 1.3;
 
     const wrapper = wrapperRef.current;
     const host = canvasHostRef.current;
@@ -188,15 +216,16 @@ export const ParticleBust = ({ className = "" }) => {
       const sizes = [];
       const alphas = [];
       const shades = [];
+      const shirts = [];
       const phases = [];
 
       const aspect = w / h;
       const worldHeight = 1.74;
       const worldWidth = worldHeight * aspect;
 
-      for (let y = 0; y < h; y += SAMPLE_STEP) {
+      for (let y = 0; y < h; y += sampleStep) {
         const ny = y / (h - 1);
-        for (let x = 0; x < w; x += SAMPLE_STEP) {
+        for (let x = 0; x < w; x += sampleStep) {
           const idx = (y * w + x) * 4;
           const r = data[idx];
           const g = data[idx + 1];
@@ -211,9 +240,9 @@ export const ParticleBust = ({ className = "" }) => {
           // Keep dark hair/pupils subtler & sparser so lighter-grey dots carve natural shadows
           // without losing silhouette edges
           const isBorder =
-            x < SAMPLE_STEP * 2 ||
-            x > w - SAMPLE_STEP * 2 ||
-            y < SAMPLE_STEP * 2;
+            x < sampleStep * 2 ||
+            x > w - sampleStep * 2 ||
+            y < sampleStep * 2;
           const keepThreshold = lum < 0.18 ? 0.42 : 1.0;
           const hash = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
           if (!isBorder && hash > keepThreshold) continue;
@@ -233,15 +262,24 @@ export const ParticleBust = ({ className = "" }) => {
           const baseZ = headZ * headMask + torsoZ * (1 - headMask);
           const pz = baseZ + lum * 0.2 - 0.22;
 
-          // Map luminance into lighter-grey dot size & opacity
+          // Isolate only the shirt below the crew-neck collar & shoulder seams
+          const dx = Math.abs(nx - 0.5);
+          const collarY =
+            dx <= 0.148
+              ? 0.652 + 0.074 * (1 - Math.pow(dx / 0.148, 2))
+              : 0.652 + (dx - 0.148) * 0.24;
+          const isShirt = Math.max(0, Math.min(1, (ny - collarY) / 0.012));
+
+          // Map luminance into dot size and opacity
           const boostedLum = Math.pow(lum, 0.82);
-          const size = 1.05 + boostedLum * 1.45;
+          const size = (1.05 + boostedLum * 1.45) * mobilePointMultiplier;
           const alpha = Math.min(0.95, (0.18 + boostedLum * 0.72) * a);
 
           positions.push(px, py, pz);
           sizes.push(size);
           alphas.push(alpha);
           shades.push(boostedLum);
+          shirts.push(isShirt);
           phases.push(nx * 6.283 + ny * 4.5 + hash * 1.5);
         }
       }
@@ -251,6 +289,7 @@ export const ParticleBust = ({ className = "" }) => {
       geometry.setAttribute("aSize", new THREE.Float32BufferAttribute(sizes, 1));
       geometry.setAttribute("aAlpha", new THREE.Float32BufferAttribute(alphas, 1));
       geometry.setAttribute("aShade", new THREE.Float32BufferAttribute(shades, 1));
+      geometry.setAttribute("aShirt", new THREE.Float32BufferAttribute(shirts, 1));
       geometry.setAttribute("aPhase", new THREE.Float32BufferAttribute(phases, 1));
 
       const rect = host.getBoundingClientRect();
@@ -343,6 +382,39 @@ export const ParticleBust = ({ className = "" }) => {
       strengthTo(0);
     };
 
+    // Mobile portrait: DeviceOrientation tilt (matching Hero Gorilla tilt effect)
+    const handleOrientation = (e) => {
+      if (!isInView || e.gamma === null || e.gamma === undefined) return;
+      const gamma = Math.max(-45, Math.min(45, e.gamma));
+      const ratio = gamma / 45;
+
+      rotYTo(ratio * 0.34);
+      gsap.to(wrapper, {
+        x: ratio * 22,
+        rotateZ: ratio * 18,
+        transformPerspective: 600,
+        transformOrigin: "center center",
+        ease: "power2.out",
+        duration: 0.35,
+        overwrite: "auto",
+      });
+    };
+
+    const requestPermissionAndListen = () => {
+      if (
+        typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function"
+      ) {
+        DeviceOrientationEvent.requestPermission()
+          .then((permissionState) => {
+            if (permissionState === "granted") {
+              window.addEventListener("deviceorientation", handleOrientation);
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
     const timer = new THREE.Timer();
     timer.connect(document);
 
@@ -390,8 +462,13 @@ export const ParticleBust = ({ className = "" }) => {
     );
     intersectionObserver.observe(wrapper);
 
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    document.addEventListener("mouseleave", handleMouseLeave);
+    if (isDesktop) {
+      window.addEventListener("mousemove", handleMouseMove, { passive: true });
+      document.addEventListener("mouseleave", handleMouseLeave);
+    } else {
+      window.addEventListener("deviceorientation", handleOrientation);
+      window.addEventListener("touchstart", requestPermissionAndListen, { once: true });
+    }
 
     resizeRenderer();
     startLoop();
@@ -404,7 +481,10 @@ export const ParticleBust = ({ className = "" }) => {
       intersectionObserver.disconnect();
       window.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseleave", handleMouseLeave);
+      window.removeEventListener("deviceorientation", handleOrientation);
+      window.removeEventListener("touchstart", requestPermissionAndListen);
       gsap.killTweensOf(wrapper);
+      gsap.set(wrapper, { clearProps: "x,rotateZ" });
       gsap.killTweensOf(motion);
       if (geometry) geometry.dispose();
       if (material) material.dispose();
@@ -414,14 +494,14 @@ export const ParticleBust = ({ className = "" }) => {
         host.removeChild(renderer.domElement);
       }
     };
-  }, [isDesktop]);
+  }, [viewMode]);
 
-  if (!isDesktop) return null;
+  if (viewMode === "hidden") return null;
 
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-[clamp(330px,34vw,520px)] h-[min(540px,66vh)] select-none pointer-events-none will-change-transform ${className}`}
+      className={`relative w-[clamp(210px,58vw,285px)] h-[min(275px,34vh)] min-[992px]:w-[clamp(330px,34vw,520px)] min-[992px]:h-[min(540px,66vh)] select-none pointer-events-none will-change-transform ${className}`}
       aria-hidden="true"
     >
       {/* Expanded host canvas gives repelled outer particles room to scatter without clipping */}
