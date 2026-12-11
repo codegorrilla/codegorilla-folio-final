@@ -6,7 +6,7 @@ import { useGSAP } from "@gsap/react";
 
 import Toolkit from "@/components/ui/Toolkit";
 import SocialLinks from "@/components/ui/SocialLinks";
-import { LenticularPortrait } from "@/components/anim/LenticularPortrait";
+import { StickerRipplePortrait } from "@/components/anim/StickerRipplePortrait";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -361,9 +361,9 @@ export const TextGradientFill = () => {
             </h2>
           </div>
 
-          {/* Right/Center Stage (Desktop & Mobile Portrait): Kinetic SVG Lenticular Portrait + My Story */}
+          {/* Right/Center Stage (Desktop & Mobile Portrait): Playful Graphic Sticker + Liquid Ripple */}
           <div className="w-full min-[992px]:w-[46%] flex flex-col items-center justify-center my-2 min-[992px]:my-0 pointer-events-none">
-            <LenticularPortrait onClick={openStory} />
+            <StickerRipplePortrait onClick={openStory} />
             <div className="mt-4 pointer-events-auto">
               <button
                 id="my-story-btn"
