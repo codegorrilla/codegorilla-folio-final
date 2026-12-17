@@ -148,8 +148,8 @@ body {
       #e8aa00 39%,
       #bf8b00 47%,
       #70540d 55%,
-      #333333 63%,
-      #333333 100%
+      #231d47 63%,
+      #231d47 100%
     );
     background-size: calc(var(--row-w, 1200px) * 3) 100%;
     background-position: calc(

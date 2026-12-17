@@ -69,7 +69,7 @@ const StickyCards = () => {
       <HeroPage className="w-full min-h-screen rounded-0 lg:rounded-t-2xl relative flex flex-col justify-center items-center bg-brand-blue pt-4 overflow-hidden sticky-card z-[1]" />
 
       <AboutPage
-        className="w-full min-h-screen rounded-0 lg:rounded-t-2xl flex flex-col p-6 sm:p-8 md:p-12 xl:p-14 relative transition-colors duration-500 will-change-transform sticky-card z-[2] bg-brand-dark text-white overflow-hidden"
+        className="w-full min-h-screen rounded-0 lg:rounded-t-2xl flex flex-col p-6 sm:p-8 md:p-12 xl:p-14 relative transition-colors duration-500 will-change-transform sticky-card z-[2] bg-[#352c6a] text-white overflow-hidden"
       >
         <TextGradientFill />
       </AboutPage>

@@ -6,7 +6,8 @@ import { useGSAP } from "@gsap/react";
 
 import Toolkit from "@/components/ui/Toolkit";
 import SocialLinks from "@/components/ui/SocialLinks";
-import { StickerRipplePortrait } from "@/components/anim/StickerRipplePortrait";
+import { LenticularPortrait } from "@/components/anim/LenticularPortrait";
+import { AboutJourneyPath } from "@/components/anim/AboutJourneyPath";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -48,6 +49,7 @@ export const TextGradientFill = () => {
   const storyCardRef = useRef(null);
 
   const [isStoryOpen, setIsStoryOpen] = useState(false);
+  const [activeMilestone, setActiveMilestone] = useState(null);
 
   // Split-character hover animation on desktop (>= 992px)
   const handleCaptionEnter = (el) => {
@@ -330,17 +332,20 @@ export const TextGradientFill = () => {
       ref={containerRef}
       className="relative w-full flex-1 flex flex-col justify-between select-none"
     >
+      {/* ── Background Curvy Career Path & Milestone Nodes ─────────────────── */}
+      <AboutJourneyPath onHoverMilestone={setActiveMilestone} />
+
       {/* ── Primary About Section Canvas ────────────────────────────────────── */}
-      <div className="relative w-full flex-1 flex flex-col justify-between py-2 sm:py-3">
-        {/* ── Main Content Row: Left Gradient Text & Right Kinetic Lenticular Portrait ── */}
-        <div className="relative z-10 w-full min-[992px]:flex-1 flex flex-col min-[992px]:flex-row items-center min-[992px]:justify-between gap-6 min-[992px]:gap-10 pointer-events-none">
+      <div className="relative z-10 w-full flex-1 flex flex-col justify-between py-2 sm:py-3">
+        {/* ── Main Content Row: Left Gradient Text & Center Lenticular Portrait Slices ── */}
+        <div className="relative z-10 w-full min-[992px]:flex-1 flex flex-col min-[992px]:flex-row items-center min-[992px]:justify-start gap-6 min-[992px]:gap-0 pointer-events-none">
           {/* Left Column (Desktop) / Top Section (Mobile): Scroll-Gradient Split Text */}
-          <div className="w-full min-[992px]:w-[48%] xl:w-[50%] min-[992px]:max-w-[660px] text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start">
+          <div className="w-full min-[992px]:w-[37%] xl:w-[38%] min-[992px]:max-w-[520px] text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start">
             <span className="block text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-brand-orange mb-2.5 min-[992px]:mb-4 pointer-events-auto">
               About
             </span>
 
-            <h2 className="font-main font-black lowercase text-[clamp(1.2rem,4.2vw,1.75rem)] sm:text-[clamp(1.4rem,3.8vw,2rem)] min-[992px]:text-[clamp(1.85rem,3vw,3.1rem)] xl:text-[clamp(2.1rem,3.3vw,3.6rem)] leading-[1.2] min-[992px]:leading-[1.14] tracking-tight select-none max-w-full space-y-1.5 min-[992px]:space-y-2.5 flex flex-col items-center min-[992px]:items-start text-center min-[992px]:text-left">
+            <h2 className="font-main font-black lowercase text-[clamp(1.2rem,4.2vw,1.75rem)] sm:text-[clamp(1.4rem,3.8vw,2rem)] min-[992px]:text-[clamp(1.3rem,2.05vw,2.35rem)] xl:text-[clamp(1.5rem,2.15vw,2.6rem)] leading-[1.2] min-[992px]:leading-[1.16] tracking-tight select-none max-w-full space-y-1.5 min-[992px]:space-y-2.5 flex flex-col items-center min-[992px]:items-start text-center min-[992px]:text-left">
               {CAPTION_LINES.map((lineText, idx) => (
                 <span
                   key={idx}
@@ -361,10 +366,10 @@ export const TextGradientFill = () => {
             </h2>
           </div>
 
-          {/* Right/Center Stage (Desktop & Mobile Portrait): Playful Graphic Sticker + Liquid Ripple */}
-          <div className="w-full min-[992px]:w-[46%] flex flex-col items-center justify-center my-2 min-[992px]:my-0 pointer-events-none">
-            <StickerRipplePortrait onClick={openStory} />
-            <div className="mt-4 pointer-events-auto">
+          {/* Center Stage (Desktop Only >= 992px: 5-Slice Lenticular Portrait) + My Story CTA */}
+          <div className="w-full min-[992px]:w-auto min-[992px]:absolute min-[992px]:left-1/2 min-[992px]:top-1/2 min-[992px]:-translate-x-1/2 min-[992px]:-translate-y-1/2 z-20 flex flex-col items-center justify-center my-2 min-[992px]:my-0 pointer-events-none">
+            <LenticularPortrait onClick={openStory} activeMilestone={activeMilestone} />
+            <div className="mt-3 min-[992px]:mt-4 pointer-events-auto">
               <button
                 id="my-story-btn"
                 ref={myStoryBtnRef}
@@ -414,7 +419,7 @@ export const TextGradientFill = () => {
           {/* Non-sticky Card Header */}
           <div className="flex items-center justify-between pb-4 sm:pb-5 border-b border-white/25 shrink-0">
             <span className="font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.25em] text-white">
-              About {"//"} My Story
+              MY STORY
             </span>
             <button
               id="my-story-close-btn"
