@@ -6,7 +6,7 @@ import { useGSAP } from "@gsap/react";
 
 import Toolkit from "@/components/ui/Toolkit";
 import SocialLinks from "@/components/ui/SocialLinks";
-import { LenticularPortrait } from "@/components/anim/LenticularPortrait";
+import { BustOrbitPortrait } from "@/components/anim/BustOrbitPortrait";
 import { AboutJourneyPath } from "@/components/anim/AboutJourneyPath";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -335,10 +335,33 @@ export const TextGradientFill = () => {
       {/* ── Background Curvy Career Path & Milestone Nodes ─────────────────── */}
       <AboutJourneyPath onHoverMilestone={setActiveMilestone} />
 
+      {/* ── Bottom-Anchored Bust Portrait + 3D Orbiting Tech Stack + Right-Shoulder CTA ── */}
+      <div className="absolute -inset-6 sm:-inset-8 md:-inset-12 xl:-inset-14 z-[12] flex items-end justify-center pointer-events-none overflow-hidden">
+        <BustOrbitPortrait
+          onClick={openStory}
+          activeMilestone={activeMilestone}
+          storyCta={
+            <div className="pointer-events-auto">
+              <button
+                id="my-story-btn"
+                ref={myStoryBtnRef}
+                onClick={openStory}
+                className="group rounded-full px-4 py-2 min-[992px]:px-6 min-[992px]:py-3 bg-brand-orange text-white font-main font-bold text-[11px] min-[992px]:text-xs tracking-wider min-[992px]:tracking-widest uppercase cursor-pointer shadow-[0_6px_20px_rgba(0,0,0,0.42)] hover:shadow-[0_10px_26px_rgba(0,0,0,0.55)] flex items-center gap-2 shrink-0 select-none whitespace-nowrap will-change-transform"
+              >
+                <span>My story</span>
+                <span className="w-4 h-4 min-[992px]:w-5 min-[992px]:h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px] min-[992px]:text-xs group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
+                  ↗
+                </span>
+              </button>
+            </div>
+          }
+        />
+      </div>
+
       {/* ── Primary About Section Canvas ────────────────────────────────────── */}
-      <div className="relative z-10 w-full flex-1 flex flex-col justify-between py-2 sm:py-3">
-        {/* ── Main Content Row: Left Gradient Text & Center Lenticular Portrait Slices ── */}
-        <div className="relative z-10 w-full min-[992px]:flex-1 flex flex-col min-[992px]:flex-row items-center min-[992px]:justify-start gap-6 min-[992px]:gap-0 pointer-events-none">
+      <div className="relative z-20 w-full flex-1 flex flex-col justify-between py-2 sm:py-3 pointer-events-none">
+        {/* ── Main Content Row: Left Gradient Text ─────────────────────────── */}
+        <div className="relative z-20 w-full min-[992px]:flex-1 flex flex-col min-[992px]:flex-row items-center min-[992px]:justify-start gap-6 min-[992px]:gap-0 pointer-events-none">
           {/* Left Column (Desktop) / Top Section (Mobile): Scroll-Gradient Split Text */}
           <div className="w-full min-[992px]:w-[37%] xl:w-[38%] min-[992px]:max-w-[520px] text-center min-[992px]:text-left flex flex-col items-center min-[992px]:items-start">
             <span className="block text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase text-brand-orange mb-2.5 min-[992px]:mb-4 pointer-events-auto">
@@ -365,35 +388,17 @@ export const TextGradientFill = () => {
               ))}
             </h2>
           </div>
-
-          {/* Center Stage (Desktop Only >= 992px: 5-Slice Lenticular Portrait) + My Story CTA */}
-          <div className="w-full min-[992px]:w-auto min-[992px]:absolute min-[992px]:left-1/2 min-[992px]:top-1/2 min-[992px]:-translate-x-1/2 min-[992px]:-translate-y-1/2 z-20 flex flex-col items-center justify-center my-2 min-[992px]:my-0 pointer-events-none">
-            <LenticularPortrait onClick={openStory} activeMilestone={activeMilestone} />
-            <div className="mt-3 min-[992px]:mt-4 pointer-events-auto">
-              <button
-                id="my-story-btn"
-                ref={myStoryBtnRef}
-                onClick={openStory}
-                className="group rounded-full px-5 py-2.5 min-[992px]:px-7 min-[992px]:py-3.5 bg-brand-orange text-white font-main font-bold text-xs min-[992px]:text-sm tracking-wider min-[992px]:tracking-widest uppercase cursor-pointer shadow-[0_4px_16px_rgba(0,0,0,0.35)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center gap-2 min-[992px]:gap-2.5 shrink-0 select-none whitespace-nowrap will-change-transform"
-              >
-                <span>My story</span>
-                <span className="w-4 h-4 min-[992px]:w-6 min-[992px]:h-6 rounded-full bg-white/20 flex items-center justify-center text-[10px] min-[992px]:text-xs group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-200">
-                  ↗
-                </span>
-              </button>
-            </div>
-          </div>
         </div>
 
-        {/* ── Mobile: Toolkit (Below Portrait) & Socials (Bottom) | Desktop: Socials (Bottom-Left) & Toolkit (Bottom-Right) ── */}
-        <div className="w-full min-[992px]:flex-none flex flex-col min-[992px]:flex-row items-center min-[992px]:items-end justify-between gap-4 min-[992px]:gap-0 mt-4 min-[992px]:mt-4 pt-2 sm:pt-4 relative z-10 pointer-events-none shrink-0">
+        {/* ── Bottom Controls: Socials (Left) & Toolkit (Right) ───────────── */}
+        <div className="w-full min-[992px]:flex-none flex flex-col min-[992px]:flex-row items-center min-[992px]:items-end justify-between gap-3 min-[992px]:gap-0 mt-auto pt-2 sm:pt-4 relative z-30 pointer-events-none shrink-0">
           {/* Social Icons: bottom on mobile (order-2), bottom-left on desktop (order-1) */}
-          <div className="order-2 min-[992px]:order-1 pointer-events-auto flex items-center mt-auto min-[992px]:mt-0">
+          <div className="order-2 min-[992px]:order-1 pointer-events-auto flex items-center">
             <SocialLinks />
           </div>
 
-          {/* My Toolkit: below portrait on mobile (order-1), bottom-right on desktop (order-2) */}
-          <div className="order-1 min-[992px]:order-2 pointer-events-auto relative my-auto min-[992px]:my-0">
+          {/* My Toolkit: top of bottom stack on mobile (order-1), bottom-right on desktop (order-2) */}
+          <div className="order-1 min-[992px]:order-2 pointer-events-auto relative">
             <Toolkit />
           </div>
         </div>
@@ -446,7 +451,7 @@ export const TextGradientFill = () => {
               Bridging a decade of UI/UX discipline with full-stack engineering, I build production-grade software that unites clean, maintainable backend code with performant, pixel-accurate user experiences.
             </p>
 
-            {/* Technical Stack Tags */}
+            {/* Technical Stack Tags 
             <div className="pt-2 flex items-center gap-2 flex-wrap">
               <span className="px-2.5 py-1 rounded-md bg-white/10 text-white font-mono text-[10px] sm:text-[11px] font-semibold tracking-wider uppercase border border-white/20">
                 React / Next.js
@@ -464,6 +469,7 @@ export const TextGradientFill = () => {
                 TypeScript / Tailwind CSS
               </span>
             </div>
+            */}
           </div>
         </div>
       </div>
