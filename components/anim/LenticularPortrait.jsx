@@ -43,6 +43,7 @@ export const LenticularPortrait = ({ className = "", onClick, activeMilestone = 
   const rawId = useId().replace(/:/g, "");
   const containerRef = useRef(null);
   const stageRef = useRef(null);
+  const slantPlaneRef = useRef(null);
   const svgRef = useRef(null);
   const entranceGroupRefs = useRef([]);
   const sliceGroupRefs = useRef([]);
@@ -55,6 +56,7 @@ export const LenticularPortrait = ({ className = "", onClick, activeMilestone = 
     () => {
       const container = containerRef.current;
       const stage = stageRef.current;
+      const slantPlane = slantPlaneRef.current;
       const svg = svgRef.current;
       const entrances = entranceGroupRefs.current.slice(0, SLICE_COUNT);
       const slices = sliceGroupRefs.current.slice(0, SLICE_COUNT);
@@ -104,10 +106,47 @@ export const LenticularPortrait = ({ className = "", onClick, activeMilestone = 
           ),
         );
 
+      let isAssembled = false;
+
+      if (slantPlane) {
+        gsap.set(slantPlane, {
+          transformPerspective: 850,
+          transformOrigin: "center center",
+          rotationX: 0,
+          rotationY: 0,
+          rotationZ: 0,
+        });
+      }
+
       const applySliceLayout = () => {
         const s = getEffectiveStrength();
         const anchor = Math.max(0, Math.min(SLICE_COUNT - 1, magnetProxy.anchor));
         const target = getAssembledOrigin(anchor);
+
+        // Apply subtle 3D plane slant only while portrait is completely assembled
+        if (slantPlane) {
+          if (!isAssembled && s >= 0.95) {
+            isAssembled = true;
+            gsap.to(slantPlane, {
+              rotationX: 8,
+              rotationY: -16,
+              rotationZ: -3,
+              duration: 0.65,
+              ease: "power3.out",
+              overwrite: "auto",
+            });
+          } else if (isAssembled && s < 0.9) {
+            isAssembled = false;
+            gsap.to(slantPlane, {
+              rotationX: 0,
+              rotationY: 0,
+              rotationZ: 0,
+              duration: 0.5,
+              ease: "power2.out",
+              overwrite: "auto",
+            });
+          }
+        }
 
         // Soften corner radii and strip borders cleanly down to 0 when aligned
         const rx = (1 - s) * 11;
@@ -270,6 +309,8 @@ export const LenticularPortrait = ({ className = "", onClick, activeMilestone = 
           window.removeEventListener("mousemove", handleMouseMove);
           document.removeEventListener("mouseleave", handleMouseLeave);
           gsap.set(stage, { clearProps: "transform" });
+          isAssembled = false;
+          if (slantPlane) gsap.set(slantPlane, { clearProps: "transform" });
           magnetProxy.scrollStrength = 0;
           magnetProxy.hoverStrength = 0;
           magnetProxy.anchor = 2;
@@ -301,7 +342,8 @@ export const LenticularPortrait = ({ className = "", onClick, activeMilestone = 
         ref={stageRef}
         className="relative w-[clamp(245px,70vw,330px)] min-[992px]:w-[clamp(290px,27vw,410px)] aspect-[540/490] will-change-transform"
       >
-        <svg
+        <div ref={slantPlaneRef} className="w-full h-full will-change-transform">
+          <svg
           ref={svgRef}
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           className="w-full h-full overflow-visible"
@@ -383,6 +425,7 @@ export const LenticularPortrait = ({ className = "", onClick, activeMilestone = 
             );
           })}
         </svg>
+        </div>
       </div>
     </div>
   );

@@ -414,7 +414,7 @@ export const TextGradientFill = () => {
             boxShadow:
               "0 30px 80px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3)",
           }}
-          className="w-[min(880px,94vw)] max-h-[85vh] overflow-y-auto min-h-[380px] sm:min-h-[440px] bg-brand-orange rounded-3xl border border-white/25 flex flex-col p-6 sm:p-9 text-white pointer-events-auto select-text will-change-transform shadow-2xl justify-between"
+          className="w-[min(880px,94vw)] max-h-[85vh] overflow-y-auto min-h-[380px] sm:min-h-[440px] bg-[#231D47] rounded-3xl border border-white/25 flex flex-col p-6 sm:p-9 text-white pointer-events-auto select-text will-change-transform shadow-2xl justify-between"
         >
           {/* Non-sticky Card Header */}
           <div className="flex items-center justify-between pb-4 sm:pb-5 border-b border-white/25 shrink-0">
