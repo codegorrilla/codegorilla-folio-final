@@ -2,6 +2,7 @@
 import React, { useRef, useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { FooterKeyboard } from "@/components/anim/FooterKeyboard";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -92,7 +93,7 @@ const FooterPage = ({ children, triggerRef, ...props }) => {
     <footer
       {...props}
       ref={footerRef}
-      className={`relative w-full z-10 flex flex-col items-center justify-center transition-colors duration-500 overflow-hidden bg-brand-blue pt-[100px] pb-[100px] ${
+      className={`relative w-full z-10 flex flex-col items-center justify-center min-[992px]:justify-between min-[992px]:min-h-[85vh] transition-colors duration-500 overflow-hidden bg-brand-blue pt-[100px] pb-[100px] min-[992px]:pt-[88px] min-[992px]:pb-0 ${
         props.className || ""
       }`}
     >
@@ -130,6 +131,9 @@ const FooterPage = ({ children, triggerRef, ...props }) => {
       </div>
 
       {children && <div className="w-full px-10">{children}</div>}
+
+      {/* Desktop (> 992px) 3D Perspective Vector Keyboard & Floating Bubble Stack Words */}
+      <FooterKeyboard footerRef={footerRef} />
     </footer>
   );
 };
